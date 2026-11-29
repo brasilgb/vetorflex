@@ -67,6 +67,7 @@ test('company users cannot reach any administrative route', function (string $me
     ['get', '/rootadmin/settings'],
     ['get', '/rootadmin/modules'],
     ['post', '/rootadmin/companies'],
+    ['post', '/rootadmin/administrators'],
     ['delete', '/rootadmin/administrators/1'],
 ]);
 
@@ -151,4 +152,43 @@ test('rootadmin:create accepts a numeric password with 8 characters', function (
         ->assertSuccessful();
 
     expect(Hash::check('12345678', User::query()->where('email', 'numerico@plataforma.test')->sole()->password))->toBeTrue();
+});
+
+test('a root admin registers another administrator from the panel with a numeric 8-character password', function () {
+    $admin = platformAdmin();
+
+    $this->actingAs($admin)->post('/rootadmin/administrators', [
+        'name' => '  Novo Admin ',
+        'email' => 'Novo@Plataforma.test',
+        'password' => '12345678',
+        'password_confirmation' => '12345678',
+    ])->assertRedirect('/rootadmin/administrators')->assertSessionHasNoErrors();
+
+    $user = User::query()->where('email', 'novo@plataforma.test')->sole();
+    expect($user)->name->toBe('Novo Admin')->is_root_admin->toBeTrue()->email_verified_at->not->toBeNull();
+    expect(Hash::check('12345678', $user->password))->toBeTrue();
+    expect(AuditLog::query()->where('event', 'root_admin.created')->where('user_id', $admin->id)->exists())->toBeTrue();
+});
+
+test('the panel refuses short passwords, a wrong confirmation and an existing e-mail', function (array $payload, string $field) {
+    User::factory()->create(['email' => 'comum@empresa.test', 'is_root_admin' => false]);
+
+    $this->actingAs(platformAdmin())->post('/rootadmin/administrators', [
+        'name' => 'Teste', 'email' => 'novo@plataforma.test', 'password' => '12345678', 'password_confirmation' => '12345678', ...$payload,
+    ])->assertSessionHasErrors($field);
+
+    expect(User::query()->where('is_root_admin', true)->count())->toBe(1);
+    expect(User::query()->where('email', 'comum@empresa.test')->sole()->is_root_admin)->toBeFalse();
+})->with([
+    'short password' => [['password' => '1234567', 'password_confirmation' => '1234567'], 'password'],
+    'wrong confirmation' => [['password_confirmation' => '87654321'], 'password'],
+    'existing e-mail' => [['email' => 'Comum@Empresa.test'], 'email'],
+]);
+
+test('only root admins can register administrators from the panel', function () {
+    $this->actingAs(User::factory()->create(['is_root_admin' => false]))->post('/rootadmin/administrators', [
+        'name' => 'Teste', 'email' => 'novo@plataforma.test', 'password' => '12345678', 'password_confirmation' => '12345678',
+    ])->assertForbidden();
+
+    expect(User::query()->where('email', 'novo@plataforma.test')->exists())->toBeFalse();
 });

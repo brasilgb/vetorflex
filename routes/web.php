@@ -79,6 +79,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('companies/{company}/contract', [CompanyController::class, 'contract'])->name('companies.contract');
         Route::get('users', [PlatformUserController::class, 'index'])->name('users.index');
         Route::get('administrators', [AdministratorController::class, 'index'])->name('administrators.index');
+        Route::post('administrators', [AdministratorController::class, 'store'])->name('administrators.store');
         Route::delete('administrators/{administrator}', [AdministratorController::class, 'destroy'])->name('administrators.destroy');
         Route::get('audit', [AuditLogController::class, 'index'])->name('audit.index');
         Route::get('settings', PlatformSettingsController::class)->name('settings');
