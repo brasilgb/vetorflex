@@ -4,6 +4,7 @@ import FormField from '@/components/form-field';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import NativeTextarea from '@/components/native-textarea';
+import PasswordInput from '@/components/password-input';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,9 +16,10 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { useTenant } from '@/hooks/use-tenant';
 import { home } from '@/routes/root-admin';
-import { destroy, index } from '@/routes/root-admin/administrators';
+import { destroy, index, store } from '@/routes/root-admin/administrators';
 
 type Administrator = {
     id: number;
@@ -26,6 +28,134 @@ type Administrator = {
     created_at: string | null;
     is_current: boolean;
 };
+
+function CreateAdministratorDialog() {
+    const [isOpen, setIsOpen] = useState(false);
+    const form = useForm({
+        name: '',
+        email: '',
+        password: '',
+        password_confirmation: '',
+    });
+
+    return (
+        <Dialog
+            open={isOpen}
+            onOpenChange={(open) => {
+                setIsOpen(open);
+                form.reset();
+                form.clearErrors();
+            }}
+        >
+            <DialogTrigger asChild>
+                <Button>Cadastrar administrador</Button>
+            </DialogTrigger>
+            <DialogContent>
+                <form
+                    className="space-y-4"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        form.post(store.url(), {
+                            preserveScroll: true,
+                            onSuccess: () => {
+                                setIsOpen(false);
+                                form.reset();
+                            },
+                            onError: () =>
+                                form.reset('password', 'password_confirmation'),
+                        });
+                    }}
+                >
+                    <DialogTitle>Cadastrar administrador</DialogTitle>
+                    <DialogDescription>
+                        Cria um novo usuário com acesso ao painel da plataforma.
+                        Um e-mail já cadastrado é recusado: o painel não eleva
+                        usuários existentes.
+                    </DialogDescription>
+                    <FormField
+                        id="administrator-name"
+                        label="Nome"
+                        error={form.errors.name}
+                    >
+                        <Input
+                            id="administrator-name"
+                            required
+                            maxLength={255}
+                            autoComplete="off"
+                            value={form.data.name}
+                            onChange={(event) =>
+                                form.setData('name', event.target.value)
+                            }
+                        />
+                    </FormField>
+                    <FormField
+                        id="administrator-email"
+                        label="E-mail"
+                        error={form.errors.email}
+                    >
+                        <Input
+                            id="administrator-email"
+                            type="email"
+                            required
+                            maxLength={255}
+                            autoComplete="off"
+                            value={form.data.email}
+                            onChange={(event) =>
+                                form.setData('email', event.target.value)
+                            }
+                        />
+                    </FormField>
+                    <FormField
+                        id="administrator-password"
+                        label="Senha"
+                        hint="Mínimo de 8 caracteres; pode ser só números."
+                        error={form.errors.password}
+                    >
+                        <PasswordInput
+                            id="administrator-password"
+                            required
+                            minLength={8}
+                            maxLength={255}
+                            autoComplete="new-password"
+                            value={form.data.password}
+                            onChange={(event) =>
+                                form.setData('password', event.target.value)
+                            }
+                        />
+                    </FormField>
+                    <FormField
+                        id="administrator-password-confirmation"
+                        label="Confirme a senha"
+                        error={form.errors.password_confirmation}
+                    >
+                        <PasswordInput
+                            id="administrator-password-confirmation"
+                            required
+                            minLength={8}
+                            maxLength={255}
+                            autoComplete="new-password"
+                            value={form.data.password_confirmation}
+                            onChange={(event) =>
+                                form.setData(
+                                    'password_confirmation',
+                                    event.target.value,
+                                )
+                            }
+                        />
+                    </FormField>
+                    <DialogFooter className="gap-2">
+                        <DialogClose asChild>
+                            <Button type="button" variant="secondary">
+                                Voltar
+                            </Button>
+                        </DialogClose>
+                        <Button disabled={form.processing}>Cadastrar</Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
 
 function RevokeDialog({ administrator }: { administrator: Administrator }) {
     const [isOpen, setIsOpen] = useState(false);
@@ -115,19 +245,14 @@ export default function PlatformAdministrators({
         <>
             <Head title="Administradores" />
             <div className="space-y-6 p-4 md:p-6">
-                <Heading
-                    variant="small"
-                    title="Administradores da plataforma"
-                    description="Novos administradores são cadastrados no servidor, sem cadastro público."
-                />
-                <p className="rounded-lg border p-4 text-sm">
-                    Para cadastrar um administrador, execute no servidor:{' '}
-                    <code className="rounded bg-muted px-1.5 py-0.5">
-                        php artisan rootadmin:create
-                    </code>
-                    . O comando solicita nome, e-mail e senha, e não eleva
-                    usuários já existentes.
-                </p>
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                    <Heading
+                        variant="small"
+                        title="Administradores da plataforma"
+                        description="Cadastre administradores pelo painel ou, no servidor, com php artisan rootadmin:create."
+                    />
+                    <CreateAdministratorDialog />
+                </div>
                 <InputError message={errors.administrator} />
                 <ul className="divide-y rounded-lg border">
                     {administrators.map((administrator) => (

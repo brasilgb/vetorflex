@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\RootAdmin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\RootAdmin\StoreAdministratorRequest;
 use App\Models\User;
 use App\Modules\Core\Services\AuditService;
 use Illuminate\Http\RedirectResponse;
@@ -13,8 +14,9 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Administradores da plataforma. Novos administradores são cadastrados pelo comando `rootadmin:create`; aqui o
- * acesso administrativo pode ser revogado, nunca do último administrador ativo.
+ * Administradores da plataforma. Novos administradores são cadastrados aqui pelo painel ou pelo comando
+ * `rootadmin:create` (sempre como usuário novo, nunca elevando um existente); o acesso administrativo pode ser
+ * revogado, nunca do último administrador ativo.
  */
 class AdministratorController extends Controller
 {
@@ -30,6 +32,21 @@ class AdministratorController extends Controller
                     'is_current' => $user->id === $request->user()->id,
                 ])->values()->all(),
         ]);
+    }
+
+    public function store(StoreAdministratorRequest $request, AuditService $audit): RedirectResponse
+    {
+        $user = new User([
+            'name' => (string) $request->validated('name'),
+            'email' => (string) $request->validated('email'),
+            'password' => (string) $request->validated('password'),
+        ]);
+        $user->forceFill(['is_root_admin' => true, 'email_verified_at' => now()])->save();
+
+        $audit->record('root_admin.created', null, $request->user(), $user, ['email' => $user->email, 'via' => 'panel']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Administrador {$user->name} cadastrado."]);
+
+        return to_route('root-admin.administrators.index');
     }
 
     public function destroy(Request $request, User $administrator, AuditService $audit): RedirectResponse
