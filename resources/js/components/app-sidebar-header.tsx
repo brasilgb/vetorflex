@@ -1,5 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
+import { NavUser } from '@/components/nav-user';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { useTenant } from '@/hooks/use-tenant';
 import { moduleFromUrl } from '@/lib/module-theme';
@@ -32,11 +33,14 @@ export function AppSidebarHeader({
                 )}
                 <Breadcrumbs breadcrumbs={breadcrumbs} />
             </div>
-            {tenant.activeCompany && (
-                <span className="hidden max-w-[16rem] truncate rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground sm:inline">
-                    {tenant.activeCompany.name}
-                </span>
-            )}
+            <div className="flex shrink-0 items-center gap-3">
+                {tenant.activeCompany && (
+                    <span className="hidden max-w-[16rem] truncate rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground md:inline">
+                        {tenant.activeCompany.name}
+                    </span>
+                )}
+                <NavUser />
+            </div>
         </header>
     );
 }

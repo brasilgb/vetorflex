@@ -210,7 +210,7 @@ test('notification emails render with the VetorFlex theme', function () {
     [$company, $owner] = experienceCompany();
     $html = (string) (new WelcomeNotification($company, ['Sales']))->toMail($owner)->render();
 
-    expect($html)->toContain('vetorflex-logo-email.png')->toContain('Boas-vindas')->toContain('ABrasilSistemas')
+    expect($html)->toContain('vetorflex-mark.png')->toContain('Boas-vindas')->toContain('ABrasilSistemas')
         ->toContain('#0f766e')->not->toContain('Laravel')->not->toContain('Regards');
 });
 

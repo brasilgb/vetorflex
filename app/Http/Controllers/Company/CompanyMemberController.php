@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Company;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Company\StoreCompanyMemberRequest;
 use App\Models\User;
 use App\Modules\Core\Models\AuditLog;
 use App\Modules\ModuleManager\Models\PlatformModule;
 use App\Modules\Tenancy\Concerns\InteractsWithCompany;
+use App\Modules\Tenancy\Enums\CompanyRole;
 use App\Modules\Tenancy\Models\CompanyMembership;
 use App\Modules\Tenancy\Services\MemberPermissionService;
+use App\Modules\Tenancy\Services\MemberRegistrationService;
 use App\Modules\Tenancy\Services\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,7 +19,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Usuários da empresa e suas permissões individuais, agrupadas pelos módulos contratados.
+ * Usuários da empresa (cadastro e vínculo) e suas permissões individuais, agrupadas pelos módulos contratados.
  */
 class CompanyMemberController extends Controller
 {
@@ -24,7 +27,7 @@ class CompanyMemberController extends Controller
 
     private const HISTORY_SIZE = 30;
 
-    public function __construct(private TenantContext $context, private MemberPermissionService $permissions) {}
+    public function __construct(private TenantContext $context, private MemberPermissionService $permissions, private MemberRegistrationService $registration) {}
 
     public function index(Request $request): Response
     {
@@ -51,6 +54,7 @@ class CompanyMemberController extends Controller
                 'permissions' => $module->permissions ?? [],
             ])->values(),
             'grantable' => $grantable,
+            'assignable_roles' => array_map(fn (CompanyRole $role): array => ['value' => $role->value, 'label' => $role->label()], $this->registration->assignableRoles($actor)),
             'history' => AuditLog::query()->where('company_id', $company->id)->where('event', 'company.permissions_changed')
                 ->latest('occurred_at')->latest('id')->limit(self::HISTORY_SIZE)->get()
                 ->map(fn (AuditLog $log): array => [
@@ -62,6 +66,25 @@ class CompanyMemberController extends Controller
                     'occurred_at' => $log->occurred_at->toIso8601String(),
                 ]),
         ]);
+    }
+
+    public function store(StoreCompanyMemberRequest $request): RedirectResponse
+    {
+        $result = $this->registration->register(
+            $this->company($request),
+            $request->user(),
+            $this->actor($request),
+            (string) $request->validated('name'),
+            (string) $request->validated('email'),
+            CompanyRole::from((string) $request->validated('role')),
+            $request->validated('password'),
+        );
+        $name = $result['user']->name;
+        Inertia::flash('toast', ['type' => 'success', 'message' => $result['existing']
+            ? "A conta de {$name} já existia na plataforma e foi vinculada à empresa; a senha não mudou. Defina as permissões."
+            : "Usuário {$name} cadastrado. Defina as permissões."]);
+
+        return back();
     }
 
     public function update(Request $request, User $member): RedirectResponse
