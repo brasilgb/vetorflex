@@ -204,3 +204,53 @@ test('customers is cataloged as an implemented module', function () {
 
     expect(PlatformModule::query()->where('identifier', 'customers')->sole())->development_status->toBe(PlatformModule::IMPLEMENTED)->version->toBe('1.0.0')->dependencies->toBe([]);
 });
+
+test('the full create page is available to who can create customers', function () {
+    $company = Company::factory()->create();
+    $user = customerUserFor($company);
+
+    $this->actingAs($user)->withSession(['active_company_id' => $company->id])->get('/customers/create')
+        ->assertOk()->assertInertia(fn ($page) => $page->component('customers/create')->has('addressTypes')->where('can.create', true));
+});
+
+test('creates a complete customer with internal code, contacts and unique code per company', function () {
+    $company = Company::factory()->create();
+    $user = customerUserFor($company);
+    $session = $this->actingAs($user)->withSession(['active_company_id' => $company->id]);
+
+    $session->post('/customers', [
+        'type' => 'company', 'name' => 'Mercado Bom Preço LTDA', 'trade_name' => 'Bom Preço', 'document' => '11.222.333/0001-81',
+        'internal_code' => 'C-001', 'mobile' => '(11) 98888-7777', 'whatsapp' => '(11) 98888-7777', 'state_registration' => 'ISENTO',
+        'payment_terms' => '30 dias', 'classification' => 'Atacado',
+        'addresses' => [['type' => 'main', 'postal_code' => '01310-100', 'street' => 'Avenida Paulista', 'number' => '1000', 'district' => 'Bela Vista', 'city' => 'São Paulo', 'state' => 'SP']],
+        'contacts' => [['name' => 'Joana', 'position' => 'Compras', 'phone' => '(11) 3333-4444', 'is_primary' => true]],
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $party = Party::query()->where('company_id', $company->id)->sole();
+    expect($party->document)->toBe('11222333000181');
+    $this->assertDatabaseHas('customer_profiles', ['party_id' => $party->id, 'internal_code' => 'C-001', 'classification' => 'Atacado']);
+    $this->assertDatabaseHas('party_contacts', ['party_id' => $party->id, 'name' => 'Joana', 'position' => 'Compras']);
+
+    $session->post('/customers', ['type' => 'individual', 'name' => 'Outro', 'internal_code' => 'C-001'])->assertSessionHasErrors('internal_code');
+    $session->put("/customers/{$party->id}", ['type' => 'company', 'name' => 'Mercado Bom Preço LTDA', 'internal_code' => 'C-001'])->assertSessionHasNoErrors();
+    $session->get('/customers?search=C-001')->assertInertia(fn ($page) => $page->has('customers.data', 1));
+});
+
+test('warns about possible duplicates by e-mail and phone digits, and by document only with permission', function () {
+    $company = Company::factory()->create();
+    $user = customerUserFor($company);
+    $existing = Party::create(['company_id' => $company->id, 'type' => 'individual', 'name' => 'Ana Souza', 'document' => '52998224725', 'email' => 'ana@example.test', 'mobile' => '(11) 98888-7777']);
+    $existing->roles()->create(['company_id' => $company->id, 'role' => PartyRole::CUSTOMER]);
+    $session = $this->actingAs($user)->withSession(['active_company_id' => $company->id]);
+
+    $session->getJson('/customers/duplicates?email=ANA@example.test')->assertOk()->assertJsonPath('matches.0.name', 'Ana Souza');
+    $session->getJson('/customers/duplicates?phones[]=11988887777')->assertJsonPath('matches.0.id', $existing->id);
+    $session->getJson('/customers/duplicates?document=529.982.247-25')->assertJsonCount(1, 'matches');
+    $session->getJson("/customers/duplicates?email=ana@example.test&exclude={$existing->id}")->assertJsonCount(0, 'matches');
+    $session->getJson('/customers/duplicates?email=outra@example.test')->assertJsonCount(0, 'matches');
+
+    $operator = User::factory()->create();
+    $operator->companies()->attach($company, ['role' => 'operator', 'is_active' => true, 'permissions' => [CustomerPermission::View->value]]);
+    $this->actingAs($operator)->withSession(['active_company_id' => $company->id])
+        ->getJson('/customers/duplicates?document=52998224725')->assertJsonCount(0, 'matches');
+});

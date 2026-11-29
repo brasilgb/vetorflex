@@ -43,6 +43,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware(['tenant', 'module.permission:customers,customers.view'])->group(function (): void {
         Route::get('customers', [CustomerController::class, 'index'])->name('customers.index');
         Route::get('customers/export', [CustomerController::class, 'export'])->middleware('module.permission:customers,customers.export')->name('customers.export');
+        Route::get('customers/create', [CustomerController::class, 'create'])->middleware('module.permission:customers,customers.create')->name('customers.create');
+        Route::get('customers/duplicates', [CustomerController::class, 'duplicates'])->name('customers.duplicates');
         Route::get('customers/{customer}', [CustomerController::class, 'show'])->name('customers.show');
     });
     Route::post('customers', [CustomerController::class, 'store'])->middleware(['tenant', 'module.permission:customers,customers.create'])->name('customers.store');

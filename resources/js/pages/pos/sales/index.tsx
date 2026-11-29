@@ -1,7 +1,7 @@
+import { TablePagination } from '@/components/data-table';
 import { Head, Link, useForm } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import NativeSelect from '@/components/native-select';
-import Pagination from '@/components/pagination';
 import { posBreadcrumb } from '@/components/pos/pos-nav';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -210,7 +210,7 @@ export default function PosSales({
                         </tbody>
                     </table>
                 </div>
-                <Pagination links={sales.links} />
+                <TablePagination page={sales} />
             </div>
         </>
     );

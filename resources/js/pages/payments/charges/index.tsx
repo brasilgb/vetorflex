@@ -1,7 +1,7 @@
+import { TablePagination } from '@/components/data-table';
 import { Head, Link, useForm } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import NativeSelect from '@/components/native-select';
-import Pagination from '@/components/pagination';
 import {
     ChargeStatusBadge,
     EnvironmentBadge,
@@ -249,7 +249,7 @@ export default function PaymentCharges({
                         </tbody>
                     </table>
                 </div>
-                <Pagination links={charges.links} />
+                <TablePagination page={charges} />
             </div>
         </>
     );

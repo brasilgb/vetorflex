@@ -1,7 +1,7 @@
+import { TablePagination } from '@/components/data-table';
 import { Head, useForm } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import NativeSelect from '@/components/native-select';
-import Pagination from '@/components/pagination';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTenant } from '@/hooks/use-tenant';
@@ -151,7 +151,7 @@ export default function PlatformAudit({
                         </tbody>
                     </table>
                 </div>
-                <Pagination links={logs.links} />
+                <TablePagination page={logs} />
             </div>
         </>
     );

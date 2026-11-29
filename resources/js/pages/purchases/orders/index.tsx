@@ -1,7 +1,7 @@
+import { TablePagination } from '@/components/data-table';
 import { Head, Link, useForm } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import NativeSelect from '@/components/native-select';
-import Pagination from '@/components/pagination';
 import StatusBadge from '@/components/purchases/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -236,7 +236,7 @@ export default function Orders({
                         </tbody>
                     </table>
                 </div>
-                <Pagination links={orders.links} />
+                <TablePagination page={orders} />
             </div>
         </>
     );

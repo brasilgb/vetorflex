@@ -9,10 +9,15 @@ import {
     UsersRound,
 } from 'lucide-react';
 import { useState } from 'react';
+import {
+    DataTable,
+    RowActions,
+    TablePagination,
+    Td,
+} from '@/components/data-table';
 import FormField from '@/components/form-field';
 import NativeSelect from '@/components/native-select';
 import PageHeader from '@/components/page-header';
-import Pagination from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -47,158 +52,6 @@ type Abilities = Record<
     | 'manage_credit',
     boolean
 >;
-
-function CreateCustomerDialog({
-    open,
-    onOpenChange,
-}: {
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
-}) {
-    const form = useForm({
-        type: 'individual',
-        name: '',
-        trade_name: '',
-        document: '',
-        email: '',
-        mobile: '',
-    });
-
-    return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-lg">
-                <DialogTitle>Novo cliente</DialogTitle>
-                <DialogDescription>
-                    Só o nome é obrigatório. Endereços e contatos podem ser
-                    incluídos na ficha do cliente.
-                </DialogDescription>
-                <form
-                    className="grid gap-4 sm:grid-cols-2"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        form.post('/customers', {
-                            onSuccess: () => onOpenChange(false),
-                        });
-                    }}
-                >
-                    <FormField
-                        id="new-type"
-                        label="Tipo"
-                        error={form.errors.type}
-                    >
-                        <NativeSelect
-                            id="new-type"
-                            value={form.data.type}
-                            onChange={(event) =>
-                                form.setData('type', event.target.value)
-                            }
-                        >
-                            <option value="individual">Pessoa física</option>
-                            <option value="company">Pessoa jurídica</option>
-                        </NativeSelect>
-                    </FormField>
-                    <FormField
-                        id="new-document"
-                        label={
-                            form.data.type === 'company'
-                                ? 'CNPJ (opcional)'
-                                : 'CPF (opcional)'
-                        }
-                        error={form.errors.document}
-                    >
-                        <Input
-                            id="new-document"
-                            inputMode="numeric"
-                            value={form.data.document}
-                            onChange={(event) =>
-                                form.setData('document', event.target.value)
-                            }
-                        />
-                    </FormField>
-                    <FormField
-                        id="new-name"
-                        label={
-                            form.data.type === 'company'
-                                ? 'Razão social'
-                                : 'Nome completo'
-                        }
-                        error={form.errors.name}
-                        className="sm:col-span-2"
-                    >
-                        <Input
-                            id="new-name"
-                            required
-                            autoFocus
-                            value={form.data.name}
-                            onChange={(event) =>
-                                form.setData('name', event.target.value)
-                            }
-                        />
-                    </FormField>
-                    {form.data.type === 'company' && (
-                        <FormField
-                            id="new-trade-name"
-                            label="Nome fantasia"
-                            error={form.errors.trade_name}
-                            className="sm:col-span-2"
-                        >
-                            <Input
-                                id="new-trade-name"
-                                value={form.data.trade_name}
-                                onChange={(event) =>
-                                    form.setData(
-                                        'trade_name',
-                                        event.target.value,
-                                    )
-                                }
-                            />
-                        </FormField>
-                    )}
-                    <FormField
-                        id="new-email"
-                        label="E-mail"
-                        error={form.errors.email}
-                    >
-                        <Input
-                            id="new-email"
-                            type="email"
-                            value={form.data.email}
-                            onChange={(event) =>
-                                form.setData('email', event.target.value)
-                            }
-                        />
-                    </FormField>
-                    <FormField
-                        id="new-mobile"
-                        label="Celular"
-                        error={form.errors.mobile}
-                    >
-                        <Input
-                            id="new-mobile"
-                            type="tel"
-                            value={form.data.mobile}
-                            onChange={(event) =>
-                                form.setData('mobile', event.target.value)
-                            }
-                        />
-                    </FormField>
-                    <div className="flex justify-end gap-2 sm:col-span-2">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => onOpenChange(false)}
-                        >
-                            Cancelar
-                        </Button>
-                        <Button disabled={form.processing}>
-                            {form.processing ? 'Salvando…' : 'Cadastrar'}
-                        </Button>
-                    </div>
-                </form>
-            </DialogContent>
-        </Dialog>
-    );
-}
 
 function ImportDialog({
     open,
@@ -275,7 +128,6 @@ export default function Customers({
     counts: { total: number; active: number };
     can: Abilities;
 }) {
-    const [creating, setCreating] = useState(false);
     const [importing, setImporting] = useState(false);
     const [search, setSearch] = useState(filters.search ?? '');
     const apply = (changes: Record<string, string | undefined>) =>
@@ -314,9 +166,11 @@ export default function Customers({
                                 </Button>
                             )}
                             {can.create && (
-                                <Button onClick={() => setCreating(true)}>
-                                    <Plus aria-hidden="true" />
-                                    Novo cliente
+                                <Button asChild>
+                                    <Link href="/customers/create">
+                                        <Plus aria-hidden="true" />
+                                        Novo cliente
+                                    </Link>
                                 </Button>
                             )}
                         </>
@@ -401,25 +255,44 @@ export default function Customers({
                                 : 'Ajuste a pesquisa ou limpe os filtros.'}
                         </p>
                         {counts.total === 0 && can.create && (
-                            <Button onClick={() => setCreating(true)}>
-                                <Plus aria-hidden="true" />
-                                Cadastrar cliente
+                            <Button asChild>
+                                <Link href="/customers/create">
+                                    <Plus aria-hidden="true" />
+                                    Cadastrar cliente
+                                </Link>
                             </Button>
                         )}
                     </div>
                 ) : (
-                    <div
-                        data-module="customers"
-                        className="module-tone overflow-hidden rounded-2xl border bg-card shadow-card"
+                    <DataTable
+                        columns={[
+                            { label: 'Cliente' },
+                            ...(can.view_sensitive
+                                ? [{ label: 'CPF/CNPJ' }]
+                                : []),
+                            { label: 'Contato' },
+                            { label: 'Situação' },
+                            {
+                                label: 'Ações',
+                                srOnly: true,
+                                className: 'text-right',
+                            },
+                        ]}
                     >
-                        <ul className="divide-y">
-                            {customers.data.map((customer) => (
-                                <li key={customer.id}>
+                        {customers.data.map((customer) => (
+                            <tr
+                                key={customer.id}
+                                className="transition-colors hover:bg-muted/40"
+                            >
+                                <Td>
                                     <Link
                                         href={`/customers/${customer.id}`}
-                                        className="flex items-center gap-4 p-4 transition-colors hover:bg-muted/60"
+                                        className="flex items-center gap-3"
                                     >
-                                        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-module-soft text-module">
+                                        <span
+                                            data-module="customers"
+                                            className="module-tone flex size-9 shrink-0 items-center justify-center rounded-full bg-module-soft text-module"
+                                        >
                                             {customer.type === 'company' ? (
                                                 <Building2
                                                     className="size-4"
@@ -432,43 +305,75 @@ export default function Customers({
                                                 />
                                             )}
                                         </span>
-                                        <span className="min-w-0 flex-1">
-                                            <span className="block truncate font-semibold">
+                                        <span className="min-w-0">
+                                            <span className="block font-medium underline-offset-4 hover:underline">
                                                 {customer.name}
                                             </span>
-                                            <span className="block truncate text-sm text-muted-foreground">
-                                                {[
-                                                    customer.trade_name,
-                                                    customer.document,
-                                                    customer.email,
-                                                    customer.phone,
-                                                ]
-                                                    .filter(Boolean)
-                                                    .join(' · ') ||
+                                            <span className="block text-xs text-muted-foreground">
+                                                {customer.trade_name ??
                                                     (customer.type === 'company'
                                                         ? 'Pessoa jurídica'
                                                         : 'Pessoa física')}
                                             </span>
                                         </span>
-                                        {!customer.is_active && (
-                                            <Badge variant="outline">
-                                                Inativo
-                                            </Badge>
-                                        )}
                                     </Link>
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
+                                </Td>
+                                {can.view_sensitive && (
+                                    <Td className="whitespace-nowrap">
+                                        {customer.document ?? '—'}
+                                    </Td>
+                                )}
+                                <Td>
+                                    <span className="block whitespace-nowrap">
+                                        {customer.phone ?? '—'}
+                                    </span>
+                                    {customer.email && (
+                                        <span className="block text-xs text-muted-foreground">
+                                            {customer.email}
+                                        </span>
+                                    )}
+                                </Td>
+                                <Td>
+                                    <Badge
+                                        variant={
+                                            customer.is_active
+                                                ? 'secondary'
+                                                : 'outline'
+                                        }
+                                    >
+                                        {customer.is_active
+                                            ? 'Ativo'
+                                            : 'Inativo'}
+                                    </Badge>
+                                </Td>
+                                <Td>
+                                    <RowActions
+                                        editHref={`/customers/${customer.id}`}
+                                        editLabel={
+                                            can.update
+                                                ? `Editar ${customer.name}`
+                                                : `Abrir ${customer.name}`
+                                        }
+                                        toggle={{
+                                            isActive: customer.is_active,
+                                            name: customer.name,
+                                            deactivateUrl: can.deactivate
+                                                ? `/customers/${customer.id}/deactivate`
+                                                : undefined,
+                                            reactivateUrl: can.reactivate
+                                                ? `/customers/${customer.id}/reactivate`
+                                                : undefined,
+                                            description:
+                                                'O cliente deixa de aparecer nas novas operações. Vendas, cobranças e documentos já registrados continuam preservados.',
+                                        }}
+                                    />
+                                </Td>
+                            </tr>
+                        ))}
+                    </DataTable>
                 )}
-                <Pagination links={customers.links} />
+                <TablePagination page={customers} />
             </div>
-            {can.create && (
-                <CreateCustomerDialog
-                    open={creating}
-                    onOpenChange={setCreating}
-                />
-            )}
             {can.import && (
                 <ImportDialog open={importing} onOpenChange={setImporting} />
             )}

@@ -1,3 +1,4 @@
+import { TablePagination } from '@/components/data-table';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { financeBreadcrumb } from '@/components/finance/finance-nav';
 import SettleDialog from '@/components/finance/settle-dialog';
@@ -5,7 +6,6 @@ import TitleFormDialog from '@/components/finance/title-form-dialog';
 import TitleStatus from '@/components/finance/title-status';
 import Heading from '@/components/heading';
 import NativeSelect from '@/components/native-select';
-import Pagination from '@/components/pagination';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTenant } from '@/hooks/use-tenant';
@@ -273,7 +273,7 @@ export default function FinanceTitles({
                         </tbody>
                     </table>
                 </div>
-                <Pagination links={titles.links} />
+                <TablePagination page={titles} />
             </div>
         </>
     );

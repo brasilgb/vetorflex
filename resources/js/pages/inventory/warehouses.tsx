@@ -1,6 +1,8 @@
 import { Head, useForm } from '@inertiajs/react';
+import { Pencil } from 'lucide-react';
 import { useState } from 'react';
 import CheckboxField from '@/components/checkbox-field';
+import { DataTable, RowActions, Td } from '@/components/data-table';
 import FormField from '@/components/form-field';
 import Heading from '@/components/heading';
 import { inventoryBreadcrumb } from '@/components/inventory/inventory-nav';
@@ -44,8 +46,13 @@ function WarehouseDialog({ warehouse }: { warehouse: StockWarehouse | null }) {
                 {warehouse === null ? (
                     <Button>Novo depósito</Button>
                 ) : (
-                    <Button variant="outline" size="sm">
-                        Editar
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Editar ${warehouse.name}`}
+                        title={`Editar ${warehouse.name}`}
+                    >
+                        <Pencil aria-hidden="true" />
                     </Button>
                 )}
             </DialogTrigger>
@@ -170,33 +177,46 @@ export default function StockWarehouses({
                     />
                     {canManage && <WarehouseDialog warehouse={null} />}
                 </div>
-                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <DataTable
+                    isEmpty={warehouses.length === 0}
+                    columns={[
+                        { label: 'Depósito' },
+                        { label: 'Código' },
+                        { label: 'Localização' },
+                        { label: 'Mercadorias', className: 'text-right' },
+                        { label: 'Quantidade', className: 'text-right' },
+                        { label: 'Situação' },
+                        {
+                            label: 'Ações',
+                            srOnly: true,
+                            className: 'text-right',
+                        },
+                    ]}
+                >
                     {warehouses.map((warehouse) => (
-                        <li
+                        <tr
                             key={warehouse.id}
-                            className="space-y-2 rounded-lg border p-4"
+                            className="transition-colors hover:bg-muted/40"
                         >
-                            <div className="flex items-start justify-between gap-2">
-                                <div>
-                                    <p className="font-medium">
-                                        {warehouse.name}{' '}
-                                        <span className="text-xs text-muted-foreground">
-                                            {warehouse.code}
-                                        </span>
-                                    </p>
-                                    <p className="text-xs text-muted-foreground">
-                                        {warehouse.location ??
-                                            'Sem localização'}
-                                    </p>
-                                </div>
-                                {canManage && (
-                                    <WarehouseDialog warehouse={warehouse} />
-                                )}
-                            </div>
-                            <div className="flex flex-wrap gap-1">
+                            <Td className="font-medium">
+                                {warehouse.name}
                                 {warehouse.is_default && (
-                                    <Badge>Principal</Badge>
+                                    <Badge className="ml-2">Principal</Badge>
                                 )}
+                            </Td>
+                            <Td className="text-muted-foreground">
+                                {warehouse.code}
+                            </Td>
+                            <Td className="text-muted-foreground">
+                                {warehouse.location ?? '—'}
+                            </Td>
+                            <Td className="text-right tabular-nums">
+                                {warehouse.items}
+                            </Td>
+                            <Td className="text-right tabular-nums">
+                                {formatDecimal(warehouse.quantity)}
+                            </Td>
+                            <Td>
                                 <Badge
                                     variant={
                                         warehouse.is_active
@@ -206,14 +226,19 @@ export default function StockWarehouses({
                                 >
                                     {warehouse.is_active ? 'Ativo' : 'Inativo'}
                                 </Badge>
-                            </div>
-                            <p className="text-sm text-muted-foreground">
-                                {warehouse.items} mercadoria(s) com saldo ·{' '}
-                                {formatDecimal(warehouse.quantity)} un. no total
-                            </p>
-                        </li>
+                            </Td>
+                            <Td>
+                                <RowActions>
+                                    {canManage && (
+                                        <WarehouseDialog
+                                            warehouse={warehouse}
+                                        />
+                                    )}
+                                </RowActions>
+                            </Td>
+                        </tr>
                     ))}
-                </ul>
+                </DataTable>
             </div>
         </>
     );

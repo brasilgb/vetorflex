@@ -1,6 +1,6 @@
+import { TablePagination } from '@/components/data-table';
 import { Head, Link, useForm } from '@inertiajs/react';
 import Heading from '@/components/heading';
-import Pagination from '@/components/pagination';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTenant } from '@/hooks/use-tenant';
@@ -161,7 +161,7 @@ export default function Returns({
                         </tbody>
                     </table>
                 </div>
-                <Pagination links={returns.links} />
+                <TablePagination page={returns} />
             </div>
         </>
     );

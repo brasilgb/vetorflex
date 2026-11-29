@@ -1,7 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import NativeSelect from '@/components/native-select';
-import Pagination from '@/components/pagination';
+import { RowActions, TablePagination } from '@/components/data-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,8 +9,11 @@ import { useTenant } from '@/hooks/use-tenant';
 import { dashboard } from '@/routes/purchases';
 import {
     create,
+    deactivate,
+    edit,
     exportMethod,
     index,
+    reactivate,
     show,
 } from '@/routes/purchases/suppliers';
 import { create as importCreate } from '@/routes/purchases/suppliers/imports';
@@ -24,6 +27,7 @@ export default function Suppliers({
     filters: Partial<Record<'search' | 'active' | 'type', string | null>>;
 }) {
     const { can } = useTenant();
+    const canManage = can('purchases.manage_suppliers');
     const form = useForm({
         search: filters.search ?? '',
         active: filters.active ?? '',
@@ -126,6 +130,9 @@ export default function Suppliers({
                                 <th className="p-3">Contato</th>
                                 <th className="p-3">Código</th>
                                 <th className="p-3">Situação</th>
+                                <th className="p-3 text-right">
+                                    <span className="sr-only">Ações</span>
+                                </th>
                             </tr>
                         </thead>
                         <tbody>
@@ -133,7 +140,7 @@ export default function Suppliers({
                                 <tr>
                                     <td
                                         className="p-6 text-center text-muted-foreground"
-                                        colSpan={5}
+                                        colSpan={6}
                                     >
                                         Nenhum fornecedor encontrado.
                                     </td>
@@ -185,12 +192,45 @@ export default function Suppliers({
                                             )}
                                         </span>
                                     </td>
+                                    <td className="p-3">
+                                        <RowActions
+                                            editHref={
+                                                canManage
+                                                    ? edit(supplier.id)
+                                                    : show(supplier.id)
+                                            }
+                                            editLabel={
+                                                canManage
+                                                    ? `Editar ${supplier.name}`
+                                                    : `Abrir ${supplier.name}`
+                                            }
+                                            toggle={
+                                                canManage
+                                                    ? {
+                                                          isActive:
+                                                              supplier.is_active,
+                                                          name: supplier.name,
+                                                          deactivateUrl:
+                                                              deactivate.url(
+                                                                  supplier.id,
+                                                              ),
+                                                          reactivateUrl:
+                                                              reactivate.url(
+                                                                  supplier.id,
+                                                              ),
+                                                          description:
+                                                              'O fornecedor deixa de aparecer em novas compras. Pedidos e recebimentos já registrados continuam preservados.',
+                                                      }
+                                                    : undefined
+                                            }
+                                        />
+                                    </td>
                                 </tr>
                             ))}
                         </tbody>
                     </table>
                 </div>
-                <Pagination links={suppliers.links} />
+                <TablePagination page={suppliers} />
             </div>
         </>
     );

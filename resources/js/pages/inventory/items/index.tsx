@@ -1,10 +1,10 @@
+import { TablePagination } from '@/components/data-table';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import FormField from '@/components/form-field';
 import Heading from '@/components/heading';
 import { inventoryBreadcrumb } from '@/components/inventory/inventory-nav';
 import NativeSelect from '@/components/native-select';
-import Pagination from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -734,7 +734,7 @@ export default function StockItems({
                         </tbody>
                     </table>
                 </div>
-                <Pagination links={items.links} />
+                <TablePagination page={items} />
             </div>
         </>
     );
