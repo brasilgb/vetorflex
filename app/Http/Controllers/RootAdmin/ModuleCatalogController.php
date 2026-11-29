@@ -34,6 +34,24 @@ class ModuleCatalogController extends Controller
             throw ValidationException::withMessages(['commercially_available' => 'Somente módulos implementados podem ser disponibilizados.']);
         }
 
+        // O cadastro público exige as dependências obrigatórias à venda: sem esta checagem, o cliente só descobriria
+        // a falta ao concluir a escolha.
+        if ($isAvailable) {
+            $missing = PlatformModule::query()->whereIn('identifier', $module->dependencies ?? [])->where('commercially_available', true)->pluck('identifier')->all();
+            $missing = array_values(array_diff($module->dependencies ?? [], $missing));
+
+            if ($missing !== []) {
+                throw ValidationException::withMessages(['commercially_available' => 'Disponibilize antes as aplicações obrigatórias: '.implode(', ', $missing).'.']);
+            }
+        } else {
+            $dependents = PlatformModule::query()->where('commercially_available', true)->get()
+                ->filter(fn (PlatformModule $other): bool => in_array($module->identifier, $other->dependencies ?? [], true))->pluck('name')->all();
+
+            if ($dependents !== []) {
+                throw ValidationException::withMessages(['commercially_available' => 'Retire antes da venda as aplicações que dependem desta: '.implode(', ', $dependents).'.']);
+            }
+        }
+
         $module->update(['commercially_available' => $isAvailable]);
         $audit->record('module.availability_changed', null, $request->user(), $module, ['commercially_available' => $isAvailable]);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Disponibilidade comercial atualizada.']);

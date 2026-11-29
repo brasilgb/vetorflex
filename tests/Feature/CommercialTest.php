@@ -170,6 +170,24 @@ test('the root admin edits the commercial catalog and a new seed keeps those val
     $this->actingAs(User::factory()->create())->put("/rootadmin/modules/{$sales->id}/commercial", ['name' => 'X'])->assertForbidden();
 });
 
+test('an application only goes on sale with its required applications, which cannot leave the sale while needed', function () {
+    $base = commercialModule('customers', ['commercially_available' => false]);
+    $dependent = commercialModule('sales', ['commercially_available' => false, 'dependencies' => ['customers']]);
+    $this->actingAs(User::factory()->create(['is_root_admin' => true]));
+
+    $this->patch("/rootadmin/modules/{$dependent->id}", ['commercially_available' => true])->assertSessionHasErrors('commercially_available');
+    expect($dependent->refresh()->commercially_available)->toBeFalse();
+
+    $this->patch("/rootadmin/modules/{$base->id}", ['commercially_available' => true])->assertSessionHasNoErrors();
+    $this->patch("/rootadmin/modules/{$dependent->id}", ['commercially_available' => true])->assertSessionHasNoErrors();
+
+    $this->patch("/rootadmin/modules/{$base->id}", ['commercially_available' => false])->assertSessionHasErrors('commercially_available');
+    expect($base->refresh()->commercially_available)->toBeTrue();
+
+    $this->patch("/rootadmin/modules/{$dependent->id}", ['commercially_available' => false])->assertSessionHasNoErrors();
+    $this->patch("/rootadmin/modules/{$base->id}", ['commercially_available' => false])->assertSessionHasNoErrors();
+});
+
 test('a user with a single company lands on it, and indicators only count that company', function () {
     [$company, $owner] = trialCompany(['customers']);
     $this->post('/customers', ['type' => 'individual', 'name' => 'Cliente da Loja'])->assertSessionHasNoErrors();

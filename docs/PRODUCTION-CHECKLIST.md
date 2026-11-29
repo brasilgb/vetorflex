@@ -1,6 +1,6 @@
 # Checklist de implantação — VetorFlex
 
-Criado na OMNICHANNEL-12. Complementa `DEPLOYMENT.md` (procedimentos detalhados, rollback e restauração).
+Criado na OMNICHANNEL-12 e revisado na OMNICHANNEL-13. Complementa `PRODUCTION-DEPLOYMENT.md` (roteiro na infra-abrasil), `BACKUP-RESTORE.md` e `DEPLOYMENT.md` (procedimentos detalhados, rollback e restauração).
 
 > **Separação obrigatória.** Publicar a _plataforma_ (página comercial, cadastro, teste, módulos de gestão) é diferente de liberar as _integrações reais_. Emissão fiscal (Spedy) e cobrança Pix (Efí) continuam bloqueadas até a homologação descrita na seção 8, mesmo com a plataforma no ar.
 
@@ -16,7 +16,8 @@ Legenda: **[A]** automatizado por `php artisan vetorflex:production-check`; **[M
 
 - [ ] [M] DNS do domínio do VetorFlex apontando para a VPS; portas 80/443 liberadas; demais portas fechadas.
 - [ ] [M] Imagens construídas a partir da tag: `docker compose -f compose.production.yaml build` (alvos `app` e `web`).
-- [ ] [M] Proxy HTTPS da infraestrutura (Nginx + Certbot da `infra-abrasil`) encaminhando o domínio para `VETORFLEX_HTTP_BIND` (padrão `127.0.0.1:8090`). Renovação automática do certificado ativa.
+- [ ] [M] Na VPS da infra-abrasil, subir sempre com o override `compose.infra-abrasil.yaml` (MySQL compartilhado e entrada pelo Nginx da infra, que é um contêiner e não alcança o `127.0.0.1` do host). Roteiro: `PRODUCTION-DEPLOYMENT.md`.
+- [ ] [M] Vhost de `docker/infra-abrasil/nginx-vetorflex.conf.example` no Nginx da infra (proxy para `vetorflex-web:80`), `nginx -t` e certificado Let's Encrypt. Renovação automática do certificado ativa.
 - [ ] [M] `.env.production` criado a partir de `.env.production.example`, fora do Git, com permissão `600`.
 
 ## 3. Segredos
@@ -49,6 +50,7 @@ Legenda: **[A]** automatizado por `php artisan vetorflex:production-check`; **[M
 
 - [ ] [A] `MAIL_MAILER=smtp`, `MAIL_HOST` definido e remetente real (`MAIL_FROM_ADDRESS` no domínio da ABrasilSistemas, não `.local`/`.test`).
 - [ ] [M] SPF, DKIM e DMARC do domínio remetente incluem o servidor SMTP.
+    - Situação em 29/11/2026 de `abrasilsistemas.com.br` (OMNICHANNEL-13): SPF `include:_spf.mail.hostinger.com ~all` ok; DKIM `hostingermail-a` publicado com chave (`-b` e `-c` com chave vazia); DMARC `p=none` (só monitora; endurecer para `quarantine` após acompanhar os relatórios). Se o remetente for outro domínio, repetir a conferência.
 - [ ] [M] Testes reais: cadastro → **verificação de e-mail**; "Esqueci minha senha" → **recuperação**; RootAdmin cadastra empresa com novo responsável → **convite**; boas-vindas após a verificação.
 - [ ] [M] Avisos de teste (fim próximo e encerrado) e confirmação de contratação, conferidos com uma empresa de teste.
 
@@ -76,7 +78,7 @@ Legenda: **[A]** automatizado por `php artisan vetorflex:production-check`; **[M
 
 ## 10. Backups e recuperação
 
-- [ ] [M] Backup diário do banco e do volume `vetorflex-storage` (XML/PDF fiscais, imagens, anexos), com retenção e cópia fora do servidor.
+- [ ] [M] Backup diário do banco e do volume `vetorflex-storage` (XML/PDF fiscais, imagens, anexos) com `docker/infra-abrasil/backup-vetorflex.sh`, retenção de 30 dias e cópia fora do servidor (`BACKUP-RESTORE.md`).
 - [ ] [M] Restauração testada em ambiente separado (banco + arquivos + `APP_KEY`).
 - [ ] [M] Plano de rollback: imagem anterior marcada (`VETORFLEX_TAG`), backup pré-migration e procedimento de `DEPLOYMENT.md`.
 

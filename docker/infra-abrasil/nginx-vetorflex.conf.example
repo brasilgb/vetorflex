@@ -1,0 +1,57 @@
+# VetorFlex — vhost para o Nginx da infra-abrasil (nginx/conf.d/apps.conf), no mesmo padrão das demais aplicações.
+#
+# MODELO, NÃO ATIVO. Antes de usar:
+#   1. Troque __VETORFLEX_DOMAIN__ pelo domínio definido pelo responsável (sem www), em todas as ocorrências.
+#   2. Emita o certificado (Certbot da infra, webroot /var/www/certbot) com o bloco HTTP abaixo já ativo.
+#   3. Acrescente os blocos ao apps.conf, rode `nginx -t` e só então `nginx -s reload`.
+# Roteiro completo: docs/PRODUCTION-DEPLOYMENT.md.
+#
+# Diferença em relação às outras aplicações: o VetorFlex tem o próprio Nginx (`vetorflex-web`, com os arquivos
+# compilados e os cabeçalhos de segurança), então aqui é proxy HTTP, não FastCGI. Não há volume de build para montar.
+
+# HTTP: só desafio ACME e redirecionamento para o domínio canônico.
+server {
+    listen 80;
+    server_name __VETORFLEX_DOMAIN__ www.__VETORFLEX_DOMAIN__;
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location / { return 301 https://__VETORFLEX_DOMAIN__$request_uri; }
+}
+
+# HTTPS: www redireciona para o apex.
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name www.__VETORFLEX_DOMAIN__;
+    ssl_certificate /etc/letsencrypt/live/__VETORFLEX_DOMAIN__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__VETORFLEX_DOMAIN__/privkey.pem;
+    return 301 https://__VETORFLEX_DOMAIN__$request_uri;
+}
+
+# HTTPS: aplicação.
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name __VETORFLEX_DOMAIN__;
+    ssl_certificate /etc/letsencrypt/live/__VETORFLEX_DOMAIN__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__VETORFLEX_DOMAIN__/privkey.pem;
+
+    # Ative depois de confirmar que o HTTPS está estável (o navegador memoriza por 6 meses).
+    # add_header Strict-Transport-Security "max-age=15552000" always;
+
+    client_max_body_size 25m;
+
+    location / {
+        # Upstream em variável: resolvido em tempo de execução pelo resolver do apps.conf (recriar o contêiner
+        # não exige reload, e a infra sobe mesmo com o VetorFlex parado).
+        set $vetorflex_upstream vetorflex-web:80;
+        proxy_pass http://$vetorflex_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port 443;
+        proxy_read_timeout 90s;
+    }
+}

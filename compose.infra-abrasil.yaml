@@ -1,0 +1,48 @@
+# VetorFlex — integração com a infraestrutura compartilhada da ABrasilSistemas (infra-abrasil), na mesma VPS.
+#
+# Use sempre junto com compose.production.yaml:
+#
+#   docker compose -f compose.production.yaml -f compose.infra-abrasil.yaml --env-file .env.production <comando>
+#
+# O que muda em relação à pilha isolada:
+#   - app, worker e scheduler entram também na rede `infra-abrasil-network` para usar o MySQL 8.4 compartilhado
+#     (banco e usuário dedicados: vetorflex / vetorflex_user), como as demais aplicações. Com isso o banco entra
+#     no backup diário da infra (scripts/backup-mysql.sh), que salva todos os bancos.
+#   - O Redis continua próprio (rede `vetorflex`), com o nome `vetorflex-redis`: nessa rede compartilhada já
+#     existe um serviço `redis`, e o nome curto ficaria ambíguo.
+#   - O `web` entra na rede compartilhada com o nome `vetorflex-web`, para o Nginx da infra (contêiner) encaminhar
+#     o domínio. A porta no host deixa de ser publicada: o Nginx da infra é o único ponto de entrada.
+#   - Nenhum serviço da infra-abrasil é alterado por este arquivo. O vhost do Nginx e o banco são criados na
+#     implantação (docs/PRODUCTION-DEPLOYMENT.md).
+
+services:
+    app:
+        environment: &infra-env
+            DB_HOST: mysql
+            REDIS_HOST: vetorflex-redis
+        networks: &infra-networks [vetorflex, infra-abrasil]
+
+    worker:
+        environment: *infra-env
+        networks: *infra-networks
+
+    scheduler:
+        environment: *infra-env
+        networks: *infra-networks
+
+    web:
+        ports: !reset []
+        networks:
+            vetorflex: {}
+            infra-abrasil:
+                aliases: [vetorflex-web]
+
+    redis:
+        networks:
+            vetorflex:
+                aliases: [vetorflex-redis]
+
+networks:
+    infra-abrasil:
+        external: true
+        name: infra-abrasil-network

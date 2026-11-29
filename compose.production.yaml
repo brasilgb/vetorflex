@@ -32,6 +32,9 @@ x-app: &app
         redis: { condition: service_healthy }
     networks: [vetorflex]
     logging: *logging
+    # Limites (OMNICHANNEL-13, ver docs/PRODUCTION-DEPLOYMENT.md): protegem as demais aplicações da mesma VPS.
+    mem_limit: 1g
+    cpus: 1.5
 
 services:
     app:
@@ -51,6 +54,8 @@ services:
                 '--max-time=3600',
             ]
         stop_grace_period: 100s
+        mem_limit: 512m
+        cpus: 1.0
         healthcheck:
             test: ['CMD-SHELL', "pgrep -f 'artisan queue:work' >/dev/null"]
             interval: 30s
@@ -60,6 +65,8 @@ services:
     scheduler:
         <<: *app
         command: ['php', 'artisan', 'schedule:work']
+        mem_limit: 256m
+        cpus: 0.5
         healthcheck:
             test: ['CMD-SHELL', "pgrep -f 'artisan schedule:work' >/dev/null"]
             interval: 30s
@@ -76,11 +83,28 @@ services:
             app: { condition: service_healthy }
         networks: [vetorflex]
         logging: *logging
+        mem_limit: 128m
+        cpus: 0.5
 
     redis:
         image: redis:7.4-alpine
         restart: unless-stopped
-        command: ['redis-server', '--appendonly', 'yes', '--save', '60', '1000']
+        # volatile-lru: sob pressão, descarta só chaves com prazo (cache, sessões); a fila nunca é descartada.
+        command:
+            [
+                'redis-server',
+                '--appendonly',
+                'yes',
+                '--save',
+                '60',
+                '1000',
+                '--maxmemory',
+                '192mb',
+                '--maxmemory-policy',
+                'volatile-lru',
+            ]
+        mem_limit: 256m
+        cpus: 0.5
         volumes: [vetorflex-redis:/data]
         healthcheck:
             test: ['CMD', 'redis-cli', 'ping']
