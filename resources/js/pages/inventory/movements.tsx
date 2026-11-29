@@ -1,10 +1,10 @@
+import { TablePagination } from '@/components/data-table';
 import { Head, useForm } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import { inventoryBreadcrumb } from '@/components/inventory/inventory-nav';
 import MovementDialog from '@/components/inventory/movement-dialog';
 import MovementsTable from '@/components/inventory/movements-table';
 import NativeSelect from '@/components/native-select';
-import Pagination from '@/components/pagination';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { index } from '@/routes/inventory/movements';
@@ -163,7 +163,7 @@ export default function StockMovements({
                     movements={movements.data}
                     canAdjust={canAdjust}
                 />
-                <Pagination links={movements.links} />
+                <TablePagination page={movements} />
             </div>
         </>
     );

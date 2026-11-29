@@ -20,6 +20,7 @@ use App\Modules\Parties\Services\PartyService;
 use App\Modules\Parties\Support\BrazilianDocument;
 use App\Modules\Tenancy\Services\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -50,7 +51,8 @@ class CustomerController extends Controller
                 $query->where(function (Builder $query) use ($search, $sensitive, $document): void {
                     $query->where('parties.name', 'like', "%{$search}%")
                         ->orWhere('parties.trade_name', 'like', "%{$search}%")
-                        ->orWhere('parties.email', 'like', "%{$search}%");
+                        ->orWhere('parties.email', 'like', "%{$search}%")
+                        ->orWhereHas('customerProfile', fn (Builder $profile) => $profile->where('internal_code', $search));
 
                     // A busca por documento revelaria o dado a quem não pode vê-lo.
                     if ($sensitive && $document !== null && strlen($document) >= 3) {
@@ -81,6 +83,72 @@ class CustomerController extends Controller
             ],
             'can' => $this->abilities($request),
         ]);
+    }
+
+    public function create(Request $request): Response
+    {
+        return Inertia::render('customers/create', [
+            'addressTypes' => AddressType::options(),
+            'can' => $this->abilities($request),
+        ]);
+    }
+
+    /**
+     * Possíveis duplicados enquanto o cadastro é digitado: aviso que não bloqueia a gravação. A comparação por
+     * documento só acontece para quem pode ver documentos; caso contrário, revelaria a quem pertence um CPF/CNPJ.
+     */
+    public function duplicates(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'document' => ['nullable', 'string', 'max:20'],
+            'email' => ['nullable', 'string', 'max:255'],
+            'phones' => ['nullable', 'array', 'max:3'],
+            'phones.*' => ['nullable', 'string', 'max:30'],
+            'exclude' => ['nullable', 'integer'],
+        ]);
+        $company = $request->attributes->get('company');
+        $document = $this->can($request, CustomerPermission::ViewSensitive) ? BrazilianDocument::normalize($validated['document'] ?? null) : null;
+        $email = Str::lower(trim((string) ($validated['email'] ?? '')));
+        $phones = $request->collect('phones')->map(fn (mixed $phone): string => (string) preg_replace('/\D/', '', is_string($phone) ? $phone : ''))
+            ->filter(fn (string $digits): bool => strlen($digits) >= 8)->unique()->values();
+
+        if ($document === null && ! filter_var($email, FILTER_VALIDATE_EMAIL) && $phones->isEmpty()) {
+            return response()->json(['matches' => []]);
+        }
+
+        // Telefones são gravados como digitados; a busca usa os 8 últimos dígitos e a comparação final é feita aqui.
+        $candidates = Party::query()->customersOf($company)
+            ->when($validated['exclude'] ?? null, fn (Builder $query, int $exclude) => $query->whereKeyNot($exclude))
+            ->where(function (Builder $query) use ($document, $email, $phones): void {
+                if ($document !== null && strlen($document) >= 11) {
+                    $query->orWhere('parties.document', $document);
+                }
+
+                if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                    $query->orWhere('parties.email', $email);
+                }
+
+                foreach ($phones as $digits) {
+                    $suffix = substr($digits, -4);
+
+                    foreach (['phone', 'mobile', 'whatsapp'] as $column) {
+                        $query->orWhere("parties.{$column}", 'like', "%{$suffix}");
+                    }
+                }
+            })
+            ->limit(50)->get(['parties.id', 'parties.name', 'parties.document', 'parties.email', 'parties.phone', 'parties.mobile', 'parties.whatsapp']);
+
+        $matches = $candidates->filter(function (Party $party) use ($document, $email, $phones): bool {
+            $partyPhones = collect([$party->phone, $party->mobile, $party->whatsapp])
+                ->map(fn (?string $phone): string => substr((string) preg_replace('/\D/', '', (string) $phone), -8))
+                ->filter(fn (string $digits): bool => strlen($digits) === 8);
+
+            return ($document !== null && $party->document === $document)
+                || ($email !== '' && Str::lower((string) $party->email) === $email)
+                || $phones->contains(fn (string $digits): bool => $partyPhones->contains(substr($digits, -8)));
+        })->take(5)->map(fn (Party $party): array => ['id' => $party->id, 'name' => $party->name])->values();
+
+        return response()->json(['matches' => $matches]);
     }
 
     public function store(StoreCustomerRequest $request): RedirectResponse
@@ -118,6 +186,7 @@ class CustomerController extends Controller
                 'is_active' => (bool) $customer->is_active,
                 'created_at' => $customer->created_at?->toIso8601String(),
                 'profile' => [
+                    'internal_code' => $profile?->internal_code,
                     'credit_limit' => $credit ? $profile?->credit_limit : null,
                     'payment_terms' => $profile?->payment_terms,
                     'classification' => $profile?->classification,
@@ -165,7 +234,7 @@ class CustomerController extends Controller
         $this->audit->record('customer.deactivated', $request->attributes->get('company'), $request->user(), $customer);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Cliente inativado. O histórico foi preservado.']);
 
-        return to_route('customers.show', $customer);
+        return back();
     }
 
     public function reactivate(Request $request, Party $customer): RedirectResponse
@@ -174,7 +243,7 @@ class CustomerController extends Controller
         $this->audit->record('customer.reactivated', $request->attributes->get('company'), $request->user(), $customer);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Cliente reativado.']);
 
-        return to_route('customers.show', $customer);
+        return back();
     }
 
     public function export(Request $request): StreamedResponse
@@ -261,7 +330,7 @@ class CustomerController extends Controller
         $validated = $request->validated();
         $isNew = ! $customer->exists || ! $customer->customerProfile()->exists();
         $partyFields = ['type', 'name', 'trade_name', 'document', 'email', 'phone', 'mobile', 'whatsapp', 'state_registration', 'municipal_registration', 'birth_date', 'notes'];
-        $profileFields = ['credit_limit', 'payment_terms', 'classification', 'commercial_notes'];
+        $profileFields = ['internal_code', 'credit_limit', 'payment_terms', 'classification', 'commercial_notes'];
 
         // Dados que o usuário não pode ver também não podem ser alterados por ele (no cadastro, pode informá-los).
         if ($customer->exists && ! $this->can($request, CustomerPermission::ViewSensitive)) {

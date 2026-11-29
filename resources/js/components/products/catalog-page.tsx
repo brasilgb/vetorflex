@@ -1,8 +1,14 @@
 import { Head, Link, useForm } from '@inertiajs/react';
+import { Pencil } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import {
+    DataTable,
+    RowActions,
+    TablePagination,
+    Td,
+} from '@/components/data-table';
 import Heading from '@/components/heading';
-import Pagination from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -32,7 +38,7 @@ function CatalogDialog({
 }: {
     title: string;
     trigger: string;
-    variant: 'default' | 'outline';
+    variant: 'default' | 'icon';
     children: (close: () => void) => ReactNode;
 }) {
     const [isOpen, setIsOpen] = useState(false);
@@ -40,13 +46,19 @@ function CatalogDialog({
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-                <Button
-                    type="button"
-                    variant={variant}
-                    size={variant === 'outline' ? 'sm' : 'default'}
-                >
-                    {trigger}
-                </Button>
+                {variant === 'icon' ? (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={trigger}
+                        title={trigger}
+                    >
+                        <Pencil aria-hidden="true" />
+                    </Button>
+                ) : (
+                    <Button type="button">{trigger}</Button>
+                )}
             </DialogTrigger>
             <DialogContent aria-describedby={undefined}>
                 <DialogTitle>{title}</DialogTitle>
@@ -56,7 +68,7 @@ function CatalogDialog({
     );
 }
 
-/** Estrutura comum de categorias, marcas e unidades: pesquisa, lista e cadastro em diálogo. */
+/** Estrutura comum de categorias, marcas e unidades: pesquisa, tabela paginada e cadastro/edição em diálogo. */
 export default function CatalogPage<T extends CatalogRecord>({
     title,
     description,
@@ -129,31 +141,35 @@ export default function CatalogPage<T extends CatalogRecord>({
                         </Link>
                     </Button>
                 </form>
-                <ul className="divide-y rounded-lg border">
-                    {records.data.length === 0 && (
-                        <li className="p-6 text-sm text-muted-foreground">
-                            Nenhum registro encontrado.
-                        </li>
-                    )}
+                <DataTable
+                    isEmpty={records.data.length === 0}
+                    columns={[
+                        { label: 'Nome' },
+                        ...(detail ? [{ label: 'Detalhes' }] : []),
+                        { label: 'Produtos', className: 'text-right' },
+                        { label: 'Situação' },
+                        {
+                            label: 'Ações',
+                            srOnly: true,
+                            className: 'text-right',
+                        },
+                    ]}
+                >
                     {records.data.map((record) => (
-                        <li
+                        <tr
                             key={record.id}
-                            className="flex items-center justify-between gap-4 p-4"
+                            className="transition-colors hover:bg-muted/40"
                         >
-                            <div className="min-w-0">
-                                <p className="truncate font-medium">
-                                    {record.name}
-                                </p>
-                                <p className="text-sm text-muted-foreground">
-                                    {[
-                                        detail?.(record),
-                                        `${record.products_count} produto(s)`,
-                                    ]
-                                        .filter(Boolean)
-                                        .join(' · ')}
-                                </p>
-                            </div>
-                            <div className="flex shrink-0 items-center gap-2">
+                            <Td className="font-medium">{record.name}</Td>
+                            {detail && (
+                                <Td className="text-muted-foreground">
+                                    {detail(record) ?? '—'}
+                                </Td>
+                            )}
+                            <Td className="text-right tabular-nums">
+                                {record.products_count}
+                            </Td>
+                            <Td>
                                 <Badge
                                     variant={
                                         record.is_active
@@ -163,25 +179,29 @@ export default function CatalogPage<T extends CatalogRecord>({
                                 >
                                     {record.is_active ? 'Ativo' : 'Inativo'}
                                 </Badge>
-                                {canManage && (
-                                    <CatalogDialog
-                                        title={`Editar ${record.name}`}
-                                        trigger="Editar"
-                                        variant="outline"
-                                    >
-                                        {(close) =>
-                                            renderForm({
-                                                record,
-                                                onSaved: close,
-                                            })
-                                        }
-                                    </CatalogDialog>
-                                )}
-                            </div>
-                        </li>
+                            </Td>
+                            <Td>
+                                <RowActions>
+                                    {canManage && (
+                                        <CatalogDialog
+                                            title={`Editar ${record.name}`}
+                                            trigger={`Editar ${record.name}`}
+                                            variant="icon"
+                                        >
+                                            {(close) =>
+                                                renderForm({
+                                                    record,
+                                                    onSaved: close,
+                                                })
+                                            }
+                                        </CatalogDialog>
+                                    )}
+                                </RowActions>
+                            </Td>
+                        </tr>
                     ))}
-                </ul>
-                <Pagination links={records.links} />
+                </DataTable>
+                <TablePagination page={records} />
             </div>
         </>
     );

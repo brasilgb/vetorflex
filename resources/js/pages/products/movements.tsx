@@ -1,8 +1,8 @@
+import { TablePagination } from '@/components/data-table';
 import { Head, Link, useForm } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import NativeSelect from '@/components/native-select';
-import Pagination from '@/components/pagination';
 import MovementDialog from '@/components/products/movement-dialog';
 import MovementTable from '@/components/products/movement-table';
 import { Button } from '@/components/ui/button';
@@ -110,7 +110,7 @@ export default function Movements({
                     />
                 </form>
                 <MovementTable movements={movements.data} />
-                <Pagination links={movements.links} />
+                <TablePagination page={movements} />
             </div>
         </>
     );

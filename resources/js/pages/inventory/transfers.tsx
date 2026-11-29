@@ -1,3 +1,4 @@
+import { TablePagination } from '@/components/data-table';
 import { Head, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import FormField from '@/components/form-field';
@@ -5,7 +6,6 @@ import Heading from '@/components/heading';
 import { inventoryBreadcrumb } from '@/components/inventory/inventory-nav';
 import ItemPicker from '@/components/inventory/item-picker';
 import NativeSelect from '@/components/native-select';
-import Pagination from '@/components/pagination';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -361,7 +361,7 @@ export default function StockTransfers({
                         </tbody>
                     </table>
                 </div>
-                <Pagination links={transfers.links} />
+                <TablePagination page={transfers} />
             </div>
         </>
     );

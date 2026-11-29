@@ -1,8 +1,8 @@
+import { TablePagination } from '@/components/data-table';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { financeBreadcrumb } from '@/components/finance/finance-nav';
 import Heading from '@/components/heading';
 import NativeSelect from '@/components/native-select';
-import Pagination from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -223,7 +223,7 @@ export default function FinanceMovements({
                         </tbody>
                     </table>
                 </div>
-                <Pagination links={movements.links} />
+                <TablePagination page={movements} />
             </div>
         </>
     );

@@ -1,7 +1,7 @@
+import { TablePagination } from '@/components/data-table';
 import { Head, useForm } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import NativeSelect from '@/components/native-select';
-import Pagination from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -169,7 +169,7 @@ export default function PlatformUsers({
                         </tbody>
                     </table>
                 </div>
-                <Pagination links={users.links} />
+                <TablePagination page={users} />
             </div>
         </>
     );

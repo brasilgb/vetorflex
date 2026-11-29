@@ -1,8 +1,13 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { ImageOff, Plus } from 'lucide-react';
+import {
+    DataTable,
+    RowActions,
+    TablePagination,
+    Td,
+} from '@/components/data-table';
 import Heading from '@/components/heading';
 import NativeSelect from '@/components/native-select';
-import Pagination from '@/components/pagination';
 import type { ProductIndicators } from '@/components/products/indicators';
 import Indicators from '@/components/products/indicators';
 import QuickCreateDialog from '@/components/products/quick-create-dialog';
@@ -13,8 +18,11 @@ import { useTenant } from '@/hooks/use-tenant';
 import { formatDecimal, formatMoney } from '@/lib/decimal';
 import {
     create,
+    deactivate,
+    edit,
     exportMethod as exportProducts,
     index,
+    reactivate,
     show,
 } from '@/routes/products';
 import { create as createImport } from '@/routes/products/imports';
@@ -226,79 +234,143 @@ export default function Products({
                     </div>
                 </form>
 
-                <div className="divide-y rounded-lg border">
-                    {products.data.length === 0 && (
-                        <p className="p-6 text-sm text-muted-foreground">
-                            Nenhum produto encontrado.
-                        </p>
-                    )}
+                <DataTable
+                    isEmpty={products.data.length === 0}
+                    empty="Nenhum produto encontrado."
+                    columns={[
+                        { label: 'Produto' },
+                        { label: 'Categoria / marca' },
+                        { label: 'Preço', className: 'text-right' },
+                        { label: 'Estoque', className: 'text-right' },
+                        { label: 'Situação' },
+                        {
+                            label: 'Ações',
+                            srOnly: true,
+                            className: 'text-right',
+                        },
+                    ]}
+                >
                     {products.data.map((product) => {
                         const stock = stockOf(product);
+                        const isLow = product.variants.some(
+                            ({ is_active, is_low_stock }) =>
+                                is_active && is_low_stock,
+                        );
 
                         return (
-                            <Link
+                            <tr
                                 key={product.id}
-                                href={show(product.id)}
-                                className="flex items-center gap-4 p-4 hover:bg-muted/50"
+                                className="transition-colors hover:bg-muted/40"
                             >
-                                <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted">
-                                    {product.image_url === null ? (
-                                        <ImageOff className="size-5 text-muted-foreground" />
-                                    ) : (
-                                        <img
-                                            src={product.image_url}
-                                            alt=""
-                                            loading="lazy"
-                                            className="size-full object-cover"
-                                        />
-                                    )}
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                    <p className="truncate font-medium">
-                                        {product.name}
-                                    </p>
-                                    <p className="truncate text-sm text-muted-foreground">
-                                        {[
-                                            product.type_label,
-                                            product.category,
-                                            product.brand,
-                                            product.type === 'variable'
-                                                ? null
-                                                : product.variants[0]?.sku,
-                                        ]
-                                            .filter(Boolean)
-                                            .join(' · ')}
-                                    </p>
-                                </div>
-                                <div className="flex shrink-0 flex-col items-end gap-1 text-sm">
-                                    <span>{priceOf(product)}</span>
-                                    {stock !== null && (
-                                        <span className="text-muted-foreground">
-                                            {stock}
+                                <Td>
+                                    <Link
+                                        href={show(product.id)}
+                                        className="flex items-center gap-3"
+                                    >
+                                        <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted">
+                                            {product.image_url === null ? (
+                                                <ImageOff
+                                                    className="size-4 text-muted-foreground"
+                                                    aria-hidden="true"
+                                                />
+                                            ) : (
+                                                <img
+                                                    src={product.image_url}
+                                                    alt=""
+                                                    loading="lazy"
+                                                    className="size-full object-cover"
+                                                />
+                                            )}
+                                        </span>
+                                        <span className="min-w-0">
+                                            <span className="block font-medium underline-offset-4 hover:underline">
+                                                {product.name}
+                                            </span>
+                                            <span className="block text-xs text-muted-foreground">
+                                                {[
+                                                    product.type_label,
+                                                    product.type === 'variable'
+                                                        ? null
+                                                        : product.variants[0]
+                                                              ?.sku,
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(' · ')}
+                                            </span>
+                                        </span>
+                                    </Link>
+                                </Td>
+                                <Td>
+                                    <span className="block">
+                                        {product.category ?? '—'}
+                                    </span>
+                                    {product.brand && (
+                                        <span className="block text-xs text-muted-foreground">
+                                            {product.brand}
                                         </span>
                                     )}
-                                    <div className="flex gap-1">
-                                        {product.variants.some(
-                                            ({ is_active, is_low_stock }) =>
-                                                is_active && is_low_stock,
-                                        ) && (
-                                            <Badge variant="destructive">
-                                                Estoque baixo
-                                            </Badge>
-                                        )}
-                                        {!product.is_active && (
-                                            <Badge variant="outline">
-                                                Inativo
-                                            </Badge>
-                                        )}
-                                    </div>
-                                </div>
-                            </Link>
+                                </Td>
+                                <Td className="text-right whitespace-nowrap tabular-nums">
+                                    {priceOf(product)}
+                                </Td>
+                                <Td className="text-right whitespace-nowrap tabular-nums">
+                                    {stock ?? '—'}
+                                    {isLow && (
+                                        <Badge
+                                            variant="destructive"
+                                            className="ml-2"
+                                        >
+                                            Baixo
+                                        </Badge>
+                                    )}
+                                </Td>
+                                <Td>
+                                    <Badge
+                                        variant={
+                                            product.is_active
+                                                ? 'secondary'
+                                                : 'outline'
+                                        }
+                                    >
+                                        {product.is_active
+                                            ? 'Ativo'
+                                            : 'Inativo'}
+                                    </Badge>
+                                </Td>
+                                <Td>
+                                    <RowActions
+                                        editHref={
+                                            can('products.update')
+                                                ? edit(product.id)
+                                                : show(product.id)
+                                        }
+                                        editLabel={
+                                            can('products.update')
+                                                ? `Editar ${product.name}`
+                                                : `Abrir ${product.name}`
+                                        }
+                                        toggle={{
+                                            isActive: product.is_active,
+                                            name: product.name,
+                                            deactivateUrl: can(
+                                                'products.deactivate',
+                                            )
+                                                ? deactivate.url(product.id)
+                                                : undefined,
+                                            reactivateUrl: can(
+                                                'products.reactivate',
+                                            )
+                                                ? reactivate.url(product.id)
+                                                : undefined,
+                                        }}
+                                    />
+                                </Td>
+                            </tr>
                         );
                     })}
-                </div>
+                </DataTable>
 
-                <Pagination links={products.links} />
+                <TablePagination page={products} />
             </div>
         </>
     );

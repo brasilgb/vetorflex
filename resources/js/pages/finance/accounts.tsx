@@ -1,6 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react';
+import { Pencil } from 'lucide-react';
 import { useState } from 'react';
-import ConfirmButton from '@/components/confirm-button';
+import { DataTable, RowActions, Td } from '@/components/data-table';
 import { financeBreadcrumb } from '@/components/finance/finance-nav';
 import MoneyInput from '@/components/finance/money-input';
 import FormField from '@/components/form-field';
@@ -63,12 +64,18 @@ function AccountDialog({
             }}
         >
             <DialogTrigger asChild>
-                <Button
-                    variant={account ? 'outline' : 'default'}
-                    size={account ? 'sm' : 'default'}
-                >
-                    {account ? 'Editar' : 'Nova conta'}
-                </Button>
+                {account ? (
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Editar ${account.name}`}
+                        title={`Editar ${account.name}`}
+                    >
+                        <Pencil aria-hidden="true" />
+                    </Button>
+                ) : (
+                    <Button>Nova conta</Button>
+                )}
             </DialogTrigger>
             <DialogContent className="max-h-[90vh] overflow-y-auto">
                 <form
@@ -363,96 +370,118 @@ export default function FinanceAccounts({
                         registrar recebimentos e pagamentos.
                     </p>
                 ) : (
-                    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    <DataTable
+                        columns={[
+                            { label: 'Conta' },
+                            { label: 'Tipo / instituição' },
+                            { label: 'Saldo inicial', className: 'text-right' },
+                            { label: 'Saldo atual', className: 'text-right' },
+                            { label: 'Situação' },
+                            {
+                                label: 'Ações',
+                                srOnly: true,
+                                className: 'text-right',
+                            },
+                        ]}
+                    >
                         {accounts.map((account) => (
-                            <article
+                            <tr
                                 key={account.id}
-                                className="space-y-3 rounded-lg border p-4"
+                                className="transition-colors hover:bg-muted/40"
                             >
-                                <div className="flex items-start justify-between gap-2">
-                                    <div>
-                                        <h3 className="font-medium">
-                                            {account.name}
-                                        </h3>
-                                        <p className="text-xs text-muted-foreground">
-                                            {[
-                                                account.type_label,
-                                                account.institution,
-                                            ]
-                                                .filter(Boolean)
-                                                .join(' · ')}
-                                        </p>
-                                    </div>
-                                    {!account.is_active && (
-                                        <Badge variant="outline">Inativa</Badge>
+                                <Td>
+                                    <span className="block font-medium">
+                                        {account.name}
+                                    </span>
+                                    {account.notes && (
+                                        <span className="block text-xs text-muted-foreground">
+                                            {account.notes}
+                                        </span>
                                     )}
-                                </div>
-                                <p
-                                    className={`text-2xl font-semibold ${account.balance.startsWith('-') ? 'text-destructive' : ''}`}
+                                </Td>
+                                <Td className="text-muted-foreground">
+                                    {[account.type_label, account.institution]
+                                        .filter(Boolean)
+                                        .join(' · ')}
+                                </Td>
+                                <Td className="text-right whitespace-nowrap tabular-nums">
+                                    {formatMoney(account.opening_balance)}
+                                    <span className="block text-xs text-muted-foreground">
+                                        em {formatDate(account.opening_date)}
+                                    </span>
+                                </Td>
+                                <Td
+                                    className={`text-right font-semibold whitespace-nowrap tabular-nums ${account.balance.startsWith('-') ? 'text-destructive' : ''}`}
                                 >
                                     {formatMoney(account.balance)}
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                    Saldo inicial{' '}
-                                    {formatMoney(account.opening_balance)} em{' '}
-                                    {formatDate(account.opening_date)}
-                                </p>
-                                {account.notes && (
-                                    <p className="text-sm">{account.notes}</p>
-                                )}
-                                <div className="flex flex-wrap gap-2">
-                                    <Button variant="outline" size="sm" asChild>
-                                        <Link
-                                            href={movements({
-                                                query: { account: account.id },
-                                            })}
+                                </Td>
+                                <Td>
+                                    <Badge
+                                        variant={
+                                            account.is_active
+                                                ? 'secondary'
+                                                : 'outline'
+                                        }
+                                    >
+                                        {account.is_active
+                                            ? 'Ativa'
+                                            : 'Inativa'}
+                                    </Badge>
+                                </Td>
+                                <Td>
+                                    <RowActions
+                                        toggle={
+                                            canManage
+                                                ? {
+                                                      isActive:
+                                                          account.is_active,
+                                                      name: account.name,
+                                                      deactivateUrl: toggle.url(
+                                                          account.id,
+                                                      ),
+                                                      reactivateUrl: toggle.url(
+                                                          account.id,
+                                                      ),
+                                                      description:
+                                                          'A conta deixa de aparecer nas baixas e transferências. O histórico é preservado.',
+                                                  }
+                                                : undefined
+                                        }
+                                    >
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            asChild
                                         >
-                                            Extrato
-                                        </Link>
-                                    </Button>
-                                    {canManage && (
-                                        <AccountDialog
-                                            account={account}
-                                            types={types}
-                                            today={today}
-                                        />
-                                    )}
-                                    {can('finance.adjust_balances') &&
-                                        account.is_active && (
-                                            <AdjustDialog
+                                            <Link
+                                                href={movements({
+                                                    query: {
+                                                        account: account.id,
+                                                    },
+                                                })}
+                                            >
+                                                Extrato
+                                            </Link>
+                                        </Button>
+                                        {can('finance.adjust_balances') &&
+                                            account.is_active && (
+                                                <AdjustDialog
+                                                    account={account}
+                                                    today={today}
+                                                />
+                                            )}
+                                        {canManage && (
+                                            <AccountDialog
                                                 account={account}
+                                                types={types}
                                                 today={today}
                                             />
                                         )}
-                                    {canManage && (
-                                        <ConfirmButton
-                                            size="sm"
-                                            route={toggle(account.id)}
-                                            title={
-                                                account.is_active
-                                                    ? `Inativar ${account.name}?`
-                                                    : `Reativar ${account.name}?`
-                                            }
-                                            description={
-                                                account.is_active
-                                                    ? 'A conta deixa de aparecer nas baixas e transferências. O histórico é preservado.'
-                                                    : 'A conta volta a aceitar baixas e transferências.'
-                                            }
-                                            confirmLabel={
-                                                account.is_active
-                                                    ? 'Inativar'
-                                                    : 'Reativar'
-                                            }
-                                        >
-                                            {account.is_active
-                                                ? 'Inativar'
-                                                : 'Reativar'}
-                                        </ConfirmButton>
-                                    )}
-                                </div>
-                            </article>
+                                    </RowActions>
+                                </Td>
+                            </tr>
                         ))}
-                    </div>
+                    </DataTable>
                 )}
             </div>
         </>

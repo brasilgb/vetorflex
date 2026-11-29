@@ -9,6 +9,7 @@ use App\Modules\Parties\Support\BrazilianDocument;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Unique;
 use Illuminate\Validation\Validator;
 
 class StoreCustomerRequest extends FormRequest
@@ -29,6 +30,7 @@ class StoreCustomerRequest extends FormRequest
             'addresses.*.type.enum' => 'Tipo de endereço inválido.',
             'addresses.*.state.size' => 'Use a sigla da UF com 2 letras.',
             'contacts.*.name.required_with' => 'Informe o nome do contato.',
+            'internal_code.unique' => 'Este código já pertence a outro cliente.',
         ];
     }
 
@@ -52,6 +54,7 @@ class StoreCustomerRequest extends FormRequest
             'municipal_registration' => ['nullable', 'string', 'max:30'],
             'birth_date' => ['nullable', 'date'],
             'notes' => ['nullable', 'string'],
+            'internal_code' => ['nullable', 'string', 'max:60', $this->uniqueInternalCode()],
             'credit_limit' => ['nullable', 'numeric', 'min:0'],
             'payment_terms' => ['nullable', 'string', 'max:100'],
             'classification' => ['nullable', 'string', 'max:50'],
@@ -75,6 +78,17 @@ class StoreCustomerRequest extends FormRequest
             'contacts.*.whatsapp' => ['nullable', 'string', 'max:30'],
             'contacts.*.is_primary' => ['nullable', 'boolean'],
         ];
+    }
+
+    /** O código do cliente é único por empresa; na edição, o próprio cliente não conta. */
+    protected function uniqueInternalCode(): Unique
+    {
+        $company = $this->attributes->get('company');
+        $customer = $this->route('customer');
+
+        return Rule::unique('customer_profiles', 'internal_code')
+            ->where('company_id', $company?->id)
+            ->ignore($customer instanceof Party ? $customer->id : null, 'party_id');
     }
 
     /** @return list<callable(Validator): void> */

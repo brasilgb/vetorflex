@@ -1,6 +1,6 @@
+import { TablePagination } from '@/components/data-table';
 import { Head, Link, router } from '@inertiajs/react';
 import Heading from '@/components/heading';
-import Pagination from '@/components/pagination';
 import { ChargeStatusBadge } from '@/components/payments/charge-status';
 import { paymentsBreadcrumb } from '@/components/payments/payments-nav';
 import { Badge } from '@/components/ui/badge';
@@ -223,7 +223,7 @@ export default function PaymentReconciliation({
                             </tbody>
                         </table>
                     </div>
-                    <Pagination links={events.links} />
+                    <TablePagination page={events} />
                 </section>
             </div>
         </>

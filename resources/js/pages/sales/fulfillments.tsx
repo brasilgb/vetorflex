@@ -1,7 +1,7 @@
+import { TablePagination } from '@/components/data-table';
 import { Head, Link, useForm } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import NativeSelect from '@/components/native-select';
-import Pagination from '@/components/pagination';
 import SaleStatusBadge from '@/components/sales/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -180,7 +180,7 @@ export default function SaleFulfillments({
                         </tbody>
                     </table>
                 </div>
-                <Pagination links={fulfillments.links} />
+                <TablePagination page={fulfillments} />
             </div>
         </>
     );

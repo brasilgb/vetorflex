@@ -1,3 +1,4 @@
+import { TablePagination } from '@/components/data-table';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import CheckboxField from '@/components/checkbox-field';
@@ -5,7 +6,6 @@ import FormField from '@/components/form-field';
 import Heading from '@/components/heading';
 import { inventoryBreadcrumb } from '@/components/inventory/inventory-nav';
 import NativeSelect from '@/components/native-select';
-import Pagination from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -296,7 +296,7 @@ export default function StockCounts({
                         </tbody>
                     </table>
                 </div>
-                <Pagination links={counts.links} />
+                <TablePagination page={counts} />
             </div>
         </>
     );

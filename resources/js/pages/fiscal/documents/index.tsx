@@ -1,3 +1,4 @@
+import { TablePagination } from '@/components/data-table';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { fiscalBreadcrumb } from '@/components/fiscal/fiscal-nav';
 import {
@@ -6,7 +7,6 @@ import {
 } from '@/components/fiscal/fiscal-status';
 import Heading from '@/components/heading';
 import NativeSelect from '@/components/native-select';
-import Pagination from '@/components/pagination';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTenant } from '@/hooks/use-tenant';
@@ -234,7 +234,7 @@ export default function FiscalDocuments({
                         </tbody>
                     </table>
                 </div>
-                <Pagination links={documents.links} />
+                <TablePagination page={documents} />
             </div>
         </>
     );

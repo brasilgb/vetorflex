@@ -1,3 +1,4 @@
+import { TablePagination } from '@/components/data-table';
 import { Head, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import { financeBreadcrumb } from '@/components/finance/finance-nav';
@@ -5,7 +6,6 @@ import MoneyInput from '@/components/finance/money-input';
 import FormField from '@/components/form-field';
 import Heading from '@/components/heading';
 import NativeSelect from '@/components/native-select';
-import Pagination from '@/components/pagination';
 import ReasonDialog from '@/components/reason-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -322,7 +322,7 @@ export default function FinanceTransfers({
                         </tbody>
                     </table>
                 </div>
-                <Pagination links={transfers.links} />
+                <TablePagination page={transfers} />
             </div>
         </>
     );

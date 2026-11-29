@@ -1,9 +1,9 @@
+import { TablePagination } from '@/components/data-table';
 import { Head, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import CheckboxField from '@/components/checkbox-field';
 import { fiscalBreadcrumb } from '@/components/fiscal/fiscal-nav';
 import Heading from '@/components/heading';
-import Pagination from '@/components/pagination';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { index, update } from '@/routes/fiscal/items';
@@ -207,7 +207,7 @@ export default function FiscalItems({
                         ))}
                     </ul>
                 )}
-                <Pagination links={items.links} />
+                <TablePagination page={items} />
             </div>
         </>
     );

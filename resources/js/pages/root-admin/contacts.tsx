@@ -1,6 +1,6 @@
+import { TablePagination } from '@/components/data-table';
 import { Head, router } from '@inertiajs/react';
 import Heading from '@/components/heading';
-import Pagination from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useTenant } from '@/hooks/use-tenant';
@@ -106,7 +106,7 @@ export default function Contacts({
                         ))}
                     </ul>
                 )}
-                <Pagination links={contacts.links} />
+                <TablePagination page={contacts} />
             </section>
         </>
     );
