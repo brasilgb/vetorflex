@@ -53,5 +53,9 @@ server {
         proxy_set_header X-Forwarded-Host $host;
         proxy_set_header X-Forwarded-Port 443;
         proxy_read_timeout 90s;
+        # Cookies criptografados + cabeçalho Link do Vite passam de 4 KB (padrão): sem isto, 502 "too big header".
+        proxy_buffer_size 32k;
+        proxy_buffers 8 32k;
+        proxy_busy_buffers_size 64k;
     }
 }
