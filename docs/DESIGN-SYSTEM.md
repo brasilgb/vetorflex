@@ -4,23 +4,23 @@ Criado na OMNICHANNEL-12. Fonte única: `resources/css/app.css` (tokens) e os co
 
 ## Conceito da marca
 
-- **Ideia:** flexibilidade e modularidade. O símbolo é um "V" formado por dois vetores independentes (verde petróleo e azul) e um **bloco modular** encaixado no alto, que representa as aplicações que se somam.
+- **Ideia:** flexibilidade e modularidade. O símbolo é um "V" em azul com degradê até o verde-água, com **vetores conectados** (nós ligados) no alto, que representam as aplicações que se somam. Arquivo-fonte: `public/images/logo-vetor-flex.png`.
 - **Nome:** "Vetor" na cor do texto e "Flex" no verde da marca.
 - **Assinatura institucional:** "Um produto ABrasilSistemas".
 
 ### Arquivos da marca
 
-| Arquivo                                                                   | Uso                                                                                                                  |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `resources/js/components/brand/vetorflex-mark.tsx`                        | Símbolo em React. `variant="color"` (padrão) ou `mono` (usa `currentColor`); `tile` desenha o quadrado azul profundo |
-| `resources/js/components/brand/vetorflex-logo.tsx`                        | Logotipo completo. `tone="auto"` (segue o tema), `light` (fundo claro) ou `dark` (fundo escuro)                      |
-| `resources/js/components/brand/modules-illustration.tsx`                  | Ilustração própria (símbolo com as aplicações em órbita), usada na autenticação                                      |
-| `public/favicon.svg`, `public/favicon.ico`, `public/apple-touch-icon.png` | Favicons (16/32/48 px no `.ico`)                                                                                     |
-| `public/brand/vetorflex-logo-light.svg` / `-dark.svg`                     | Logotipo vetorial, com o texto convertido em curvas (não depende da fonte instalada)                                 |
-| `public/brand/vetorflex-mark.svg`, `vetorflex-symbol.svg`                 | Símbolo com e sem o quadrado                                                                                         |
-| `public/brand/icon-192.png`, `icon-512.png`, `public/site.webmanifest`    | Ícones do aplicativo instalável                                                                                      |
-| `public/brand/vetorflex-logo-email.png`                                   | Logotipo dos e-mails (clientes de e-mail não exibem SVG)                                                             |
-| `public/brand/og-image.png`                                               | Imagem de compartilhamento social (1200 × 630)                                                                       |
+| Arquivo                                                                                         | Uso                                                                                                                                                                      |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `public/images/logo-vetor-flex.png`                                                             | Arte original do símbolo (1254 × 1254, fundo transparente). Todos os arquivos abaixo derivam dela                                                                        |
+| `resources/js/components/brand/vetorflex-mark.tsx`                                              | Símbolo em React. `variant="color"` (padrão, imagem oficial) ou `mono` (silhueta em `currentColor` via máscara); `tile` coloca o símbolo num quadrado branco arredondado |
+| `resources/js/components/brand/vetorflex-logo.tsx`                                              | Logotipo completo. `tone="auto"` (segue o tema), `light` (fundo claro) ou `dark` (fundo escuro)                                                                          |
+| `resources/js/components/brand/modules-illustration.tsx`                                        | Ilustração própria (símbolo com as aplicações em órbita), usada na autenticação                                                                                          |
+| `public/brand/vetorflex-mark.webp` / `.png`                                                     | Símbolo recortado e quadrado (256 px WebP para as telas, 512 px PNG para páginas estáticas)                                                                              |
+| `public/favicon.ico`, `public/favicon-32x32.png`, `public/apple-touch-icon.png`                 | Favicons (16/32/48 px no `.ico`; ícone Apple de 180 px com fundo branco)                                                                                                 |
+| `public/brand/icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `public/site.webmanifest` | Ícones do aplicativo instalável (fundo branco; a versão `maskable` tem margem de segurança)                                                                              |
+| `public/brand/vetorflex-logo-email.png`                                                         | Logotipo dos e-mails (símbolo + nome)                                                                                                                                    |
+| `public/brand/og-image.png`                                                                     | Imagem de compartilhamento social (1200 × 630)                                                                                                                           |
 
 O logotipo original do Laravel e o "V" anterior foram substituídos; nenhum logotipo de biblioteca é usado.
 
