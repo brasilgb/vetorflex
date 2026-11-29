@@ -32,7 +32,6 @@ export default function VetorflexLogo({
             )}
         >
             <VetorflexMark
-                tile
                 className={cn(
                     'shrink-0',
                     size === 'sm' && 'size-7',

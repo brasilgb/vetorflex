@@ -1,54 +1,71 @@
-import type { SVGAttributes } from 'react';
+import type { CSSProperties, HTMLAttributes } from 'react';
+import { cn } from '@/lib/utils';
+
+/** Arquivo do símbolo oficial (recortado de `public/images/logo-vetor-flex.png`). */
+export const VETORFLEX_MARK_SRC = '/brand/vetorflex-mark.webp';
 
 /**
- * Símbolo do VetorFlex: um "V" formado por dois vetores independentes e um bloco modular encaixado.
- * Representa flexibilidade (vetores que se combinam) e modularidade (aplicações que se somam).
+ * Símbolo do VetorFlex: o "V" com os vetores conectados.
  *
- * - `color`: versão colorida da marca (fundo escuro ou claro);
- * - `mono`: usa `currentColor`, para fundos de marca, favicons monocromáticos e contextos de uma cor.
+ * - `color`: imagem oficial colorida (funciona em fundo claro e escuro);
+ * - `mono`: silhueta na cor do texto (`currentColor`), para marcas d'água e contextos de uma cor;
+ * - `tile`: coloca o símbolo sobre um quadrado branco arredondado (ícone de aplicativo).
  */
 export default function VetorflexMark({
     variant = 'color',
     tile = false,
     title,
+    className,
+    style,
     ...props
-}: SVGAttributes<SVGElement> & {
+}: HTMLAttributes<HTMLSpanElement> & {
     variant?: 'color' | 'mono';
     tile?: boolean;
     title?: string;
 }) {
-    const mono = variant === 'mono';
+    const a11y = title
+        ? { role: 'img', 'aria-label': title }
+        : { 'aria-hidden': true as const };
+
+    if (variant === 'mono') {
+        const mask: CSSProperties = {
+            maskImage: `url(${VETORFLEX_MARK_SRC})`,
+            WebkitMaskImage: `url(${VETORFLEX_MARK_SRC})`,
+            maskSize: 'contain',
+            WebkitMaskSize: 'contain',
+            maskRepeat: 'no-repeat',
+            WebkitMaskRepeat: 'no-repeat',
+            maskPosition: 'center',
+            WebkitMaskPosition: 'center',
+        };
+
+        return (
+            <span
+                {...a11y}
+                {...props}
+                className={cn('inline-block bg-current', className)}
+                style={{ ...mask, ...style }}
+            />
+        );
+    }
 
     return (
-        <svg
-            viewBox="0 0 48 48"
-            xmlns="http://www.w3.org/2000/svg"
-            role={title ? 'img' : undefined}
-            aria-hidden={title ? undefined : true}
+        <span
+            {...a11y}
             {...props}
+            className={cn(
+                'inline-flex items-center justify-center',
+                tile && 'rounded-[24%] bg-white p-[12%] shadow-sm',
+                className,
+            )}
+            style={style}
         >
-            {title && <title>{title}</title>}
-            {tile && <rect width="48" height="48" rx="11" fill="#101827" />}
-            <g fill="none" strokeLinecap="round" strokeWidth="7">
-                <path
-                    d="M11.5 12.5 22 35.5"
-                    stroke={mono ? 'currentColor' : '#14b8a6'}
-                />
-                <path
-                    d="M29.2 32.2 34.4 20.6"
-                    stroke={mono ? 'currentColor' : '#3b82f6'}
-                    strokeOpacity={mono ? 0.8 : 1}
-                />
-            </g>
-            <rect
-                x="33.4"
-                y="6.2"
-                width="8.4"
-                height="8.4"
-                rx="2.4"
-                fill={mono ? 'currentColor' : '#2dd4bf'}
-                fillOpacity={mono ? 0.6 : 1}
+            <img
+                src={VETORFLEX_MARK_SRC}
+                alt=""
+                draggable={false}
+                className="size-full object-contain"
             />
-        </svg>
+        </span>
     );
 }
