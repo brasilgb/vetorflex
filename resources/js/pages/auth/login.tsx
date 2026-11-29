@@ -1,4 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
+import { LogIn } from 'lucide-react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
@@ -24,7 +25,7 @@ export default function Login({ status, canResetPassword }: Props) {
             {status && (
                 <p
                     role="status"
-                    className="rounded-md bg-brand-soft p-3 text-sm text-brand"
+                    className="rounded-lg bg-brand-soft p-3 text-sm font-medium text-brand"
                 >
                     {status}
                 </p>
@@ -47,21 +48,29 @@ export default function Login({ status, canResetPassword }: Props) {
                                     required
                                     autoFocus
                                     autoComplete="email"
+                                    inputMode="email"
                                     placeholder="voce@empresa.com.br"
+                                    className="h-11"
                                     aria-invalid={
                                         errors.email ? true : undefined
                                     }
+                                    aria-describedby={
+                                        errors.email ? 'email-error' : undefined
+                                    }
                                 />
-                                <InputError message={errors.email} />
+                                <InputError
+                                    id="email-error"
+                                    message={errors.email}
+                                />
                             </div>
 
                             <div className="grid gap-2">
-                                <div className="flex items-center">
+                                <div className="flex items-center justify-between gap-2">
                                     <Label htmlFor="password">Senha</Label>
                                     {canResetPassword && (
                                         <TextLink
                                             href={request()}
-                                            className="ml-auto text-sm"
+                                            className="text-sm"
                                         >
                                             Esqueci minha senha
                                         </TextLink>
@@ -72,6 +81,7 @@ export default function Login({ status, canResetPassword }: Props) {
                                     name="password"
                                     required
                                     autoComplete="current-password"
+                                    className="h-11"
                                     aria-invalid={
                                         errors.password ? true : undefined
                                     }
@@ -79,28 +89,43 @@ export default function Login({ status, canResetPassword }: Props) {
                                 <InputError message={errors.password} />
                             </div>
 
-                            <div className="flex items-center space-x-3">
+                            <div className="flex items-center gap-3">
                                 <Checkbox id="remember" name="remember" />
-                                <Label htmlFor="remember">
-                                    Manter conectado neste dispositivo
+                                <Label
+                                    htmlFor="remember"
+                                    className="font-normal"
+                                >
+                                    Lembrar meu acesso neste dispositivo
                                 </Label>
                             </div>
 
                             <Button
                                 type="submit"
-                                className="w-full"
+                                size="lg"
+                                className="h-11 w-full text-base"
                                 disabled={processing}
                                 data-test="login-button"
                             >
-                                {processing && <Spinner />}
+                                {processing ? (
+                                    <Spinner />
+                                ) : (
+                                    <LogIn aria-hidden="true" />
+                                )}
                                 {processing ? 'Entrando…' : 'Entrar'}
                             </Button>
                         </div>
 
-                        <p className="text-center text-sm text-muted-foreground">
-                            Ainda não tem conta?{' '}
-                            <TextLink href={register()}>Teste grátis</TextLink>
-                        </p>
+                        <div className="rounded-xl border bg-card p-4 text-center text-sm shadow-card">
+                            <p className="text-muted-foreground">
+                                Ainda não usa o VetorFlex?
+                            </p>
+                            <TextLink
+                                href={register()}
+                                className="font-semibold"
+                            >
+                                Monte seu sistema e teste grátis
+                            </TextLink>
+                        </div>
                     </>
                 )}
             </Form>
@@ -109,7 +134,7 @@ export default function Login({ status, canResetPassword }: Props) {
 }
 
 Login.layout = {
-    title: 'Entrar no VetorFlex',
+    title: 'Bem-vindo de volta',
     description:
-        'Use o e-mail e a senha cadastrados. Administradores da plataforma entram pela mesma tela.',
+        'Entre com o e-mail e a senha da sua conta. Administradores da plataforma usam a mesma tela.',
 };

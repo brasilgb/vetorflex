@@ -62,11 +62,14 @@ test('commercial availability requires an implemented module and survives a new 
     $this->seed(PlatformModuleSeeder::class);
     $products = PlatformModule::query()->where('identifier', 'products')->sole();
     $customers = PlatformModule::query()->where('identifier', 'customers')->sole();
+    // Módulo ainda em desenvolvimento (fictício, só para o teste): não pode ser colocado à venda.
+    $beta = PlatformModule::create(['identifier' => 'beta', 'name' => 'Beta', 'description' => 'Em desenvolvimento.', 'development_status' => PlatformModule::DEVELOPMENT]);
+    expect($customers)->development_status->toBe('implemented')->version->toBe('1.0.0');
     expect($products)->development_status->toBe('implemented')->version->toBe('1.0.0')->commercially_available->toBeFalse();
 
     $this->actingAs(rootAdmin());
     $this->patch("/rootadmin/modules/{$products->id}", ['commercially_available' => true])->assertSessionHasNoErrors();
-    $this->patch("/rootadmin/modules/{$customers->id}", ['commercially_available' => true])->assertSessionHasErrors('commercially_available');
+    $this->patch("/rootadmin/modules/{$beta->id}", ['commercially_available' => true])->assertSessionHasErrors('commercially_available');
     $this->seed(PlatformModuleSeeder::class);
 
     expect($products->refresh()->commercially_available)->toBeTrue();

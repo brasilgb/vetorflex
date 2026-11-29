@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\RootAdmin\StoreCompanyRequest;
 use App\Models\User;
 use App\Modules\Commercial\Data\ProvisioningRequest;
+use App\Modules\Commercial\Notifications\CompanyCreatedNotification;
+use App\Modules\Commercial\Notifications\CompanyInvitation;
 use App\Modules\Commercial\Services\CompanyProvisioning;
 use App\Modules\Commercial\Services\TrialService;
 use App\Modules\Core\Commerce\CommercialMath;
@@ -74,9 +76,10 @@ class CompanyController extends Controller
     }
 
     /** Cadastro administrativo pelo mesmo serviço do cadastro público: empresa, proprietário, aplicações e teste. */
-    public function store(StoreCompanyRequest $request, CompanyProvisioning $provisioning): RedirectResponse
+    public function store(StoreCompanyRequest $request, CompanyProvisioning $provisioning, TrialService $trials): RedirectResponse
     {
         $owner = null;
+        $invite = false;
 
         if ($request->filled('owner_email')) {
             $email = Str::lower(trim((string) $request->validated('owner_email')));
@@ -86,7 +89,7 @@ class CompanyController extends Controller
                 // O e-mail é informado pela plataforma; o responsável define a senha pelo link enviado a ele.
                 $owner = User::create(['name' => (string) $request->validated('owner_name'), 'email' => $email, 'password' => Str::password(40)]);
                 $owner->forceFill(['email_verified_at' => now()])->save();
-                Password::sendResetLink(['email' => $email]);
+                $invite = true;
             }
         }
 
@@ -105,6 +108,13 @@ class CompanyController extends Controller
             slug: (string) $request->validated('slug'),
         ));
         $count = $company->moduleAssignments()->whereNull('deactivated_at')->count();
+
+        // Novo responsável: convite com link para criar a senha. Responsável existente: confirmação da criação.
+        if ($owner !== null && $invite) {
+            $owner->notify(new CompanyInvitation($company, Password::broker()->createToken($owner)));
+        } elseif ($owner !== null) {
+            $owner->notify(new CompanyCreatedNotification($company, $trials->applicationNames($company)));
+        }
         Inertia::flash('toast', ['type' => 'success', 'message' => "Empresa {$company->name} cadastrada".($count === 0 ? '. Nenhum módulo foi ativado.' : " com {$count} aplicação(ões).")]);
 
         return to_route('root-admin.companies.index');

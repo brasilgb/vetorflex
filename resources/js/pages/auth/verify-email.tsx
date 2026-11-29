@@ -1,5 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { MailCheck } from 'lucide-react';
+import { Inbox, MailCheck, RefreshCw } from 'lucide-react';
+import SignupSteps from '@/components/commercial/signup-steps';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { logout } from '@/routes';
@@ -15,25 +16,39 @@ export default function VerifyEmail({
     return (
         <>
             <Head title="Confirme seu e-mail" />
+            <SignupSteps current={4} />
 
-            <div className="space-y-3 rounded-lg border p-4 text-sm">
-                <MailCheck className="size-6 text-brand" aria-hidden="true" />
-                <p>
-                    Enviamos um link de confirmação para{' '}
-                    <strong>{email ?? 'o seu e-mail'}</strong>. Abra a mensagem
-                    e clique no link: o ambiente da sua empresa é criado logo em
-                    seguida, com as aplicações escolhidas.
-                </p>
-                <p className="text-muted-foreground">
-                    Não encontrou? Confira a caixa de spam ou peça um novo
-                    envio.
+            <div className="space-y-5 rounded-2xl border bg-card p-6 shadow-card">
+                <span className="flex size-14 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+                    <MailCheck className="size-7" aria-hidden="true" />
+                </span>
+                <div className="space-y-2">
+                    <p className="text-lg font-semibold">
+                        Enviamos um link para{' '}
+                        <span className="break-all text-brand">
+                            {email ?? 'o seu e-mail'}
+                        </span>
+                    </p>
+                    <p className="text-muted-foreground">
+                        Abra a mensagem e clique em{' '}
+                        <strong>Confirmar e-mail</strong>. O ambiente da sua
+                        empresa é criado logo em seguida, com as aplicações
+                        escolhidas.
+                    </p>
+                </div>
+                <p className="flex items-start gap-2 text-sm text-muted-foreground">
+                    <Inbox
+                        className="mt-0.5 size-4 shrink-0"
+                        aria-hidden="true"
+                    />
+                    Não encontrou? Confira as pastas de spam e de promoções.
                 </p>
             </div>
 
             {status === 'verification-link-sent' && (
                 <p
                     role="status"
-                    className="rounded-md bg-brand-soft p-3 text-sm text-brand"
+                    className="rounded-xl bg-brand-soft p-4 text-sm font-medium text-brand"
                 >
                     Um novo link de confirmação foi enviado.
                 </p>
@@ -44,9 +59,14 @@ export default function VerifyEmail({
                     <Button
                         disabled={processing}
                         variant="outline"
-                        className="w-full"
+                        size="lg"
+                        className="h-11 w-full"
                     >
-                        {processing && <Spinner />}
+                        {processing ? (
+                            <Spinner />
+                        ) : (
+                            <RefreshCw aria-hidden="true" />
+                        )}
                         Reenviar e-mail de confirmação
                     </Button>
                 )}
@@ -58,7 +78,7 @@ export default function VerifyEmail({
                     href={logout()}
                     method="post"
                     as="button"
-                    className="underline underline-offset-4"
+                    className="font-medium text-brand underline underline-offset-4"
                 >
                     Sair e cadastrar de novo
                 </Link>
@@ -69,5 +89,14 @@ export default function VerifyEmail({
 
 VerifyEmail.layout = {
     title: 'Confirme seu e-mail',
-    description: 'Falta pouco para acessar o VetorFlex.',
+    description: 'Último passo para acessar o seu VetorFlex.',
+    wide: true,
+    aside: {
+        title: 'Tudo pronto do nosso lado.',
+        points: [
+            'Confirme o e-mail para ativar a conta',
+            'A empresa é criada automaticamente',
+            'Depois, é só abrir o painel e começar',
+        ],
+    },
 };

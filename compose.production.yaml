@@ -1,0 +1,126 @@
+# VetorFlex — pilha de produção (independente das demais aplicações).
+#
+#   cp .env.production.example .env.production   # preencha os segredos (fora do Git, permissão 600)
+#   docker compose -f compose.production.yaml --env-file .env.production up -d --build
+#   docker compose -f compose.production.yaml exec app php artisan migrate --force   # após o backup
+#
+# O MySQL fica no perfil `database`: use-o somente se a VetorFlex não usar o MySQL compartilhado da infraestrutura.
+# Em produção, publique apenas o serviço `web`, atrás do proxy HTTPS (Nginx + Certbot da infra-abrasil).
+
+name: vetorflex
+
+x-logging: &logging
+    driver: json-file
+    options: { max-size: '10m', max-file: '5' }
+
+x-app: &app
+    image: vetorflex-app:${VETORFLEX_TAG:-latest}
+    build: { context: ., target: app }
+    restart: unless-stopped
+    env_file: [.env.production]
+    environment:
+        APP_ENV: production
+        APP_DEBUG: 'false'
+        LOG_CHANNEL: stderr
+        QUEUE_CONNECTION: redis
+        CACHE_STORE: redis
+        SESSION_SECURE_COOKIE: 'true'
+        REDIS_HOST: redis
+    volumes:
+        - vetorflex-storage:/var/www/html/storage/app
+    depends_on:
+        redis: { condition: service_healthy }
+    networks: [vetorflex]
+    logging: *logging
+
+services:
+    app:
+        <<: *app
+
+    worker:
+        <<: *app
+        command:
+            [
+                'php',
+                'artisan',
+                'queue:work',
+                'redis',
+                '--sleep=3',
+                '--tries=3',
+                '--timeout=90',
+                '--max-time=3600',
+            ]
+        stop_grace_period: 100s
+        healthcheck:
+            test: ['CMD-SHELL', "pgrep -f 'artisan queue:work' >/dev/null"]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+
+    scheduler:
+        <<: *app
+        command: ['php', 'artisan', 'schedule:work']
+        healthcheck:
+            test: ['CMD-SHELL', "pgrep -f 'artisan schedule:work' >/dev/null"]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+
+    web:
+        image: vetorflex-web:${VETORFLEX_TAG:-latest}
+        build: { context: ., target: web }
+        restart: unless-stopped
+        ports:
+            - '${VETORFLEX_HTTP_BIND:-127.0.0.1:8090}:80'
+        depends_on:
+            app: { condition: service_healthy }
+        networks: [vetorflex]
+        logging: *logging
+
+    redis:
+        image: redis:7.4-alpine
+        restart: unless-stopped
+        command: ['redis-server', '--appendonly', 'yes', '--save', '60', '1000']
+        volumes: [vetorflex-redis:/data]
+        healthcheck:
+            test: ['CMD', 'redis-cli', 'ping']
+            interval: 10s
+            timeout: 3s
+            retries: 10
+        networks: [vetorflex]
+        logging: *logging
+
+    mysql:
+        image: mysql:8.4
+        profiles: [database]
+        restart: unless-stopped
+        environment:
+            MYSQL_DATABASE: ${DB_DATABASE:-vetorflex}
+            MYSQL_USER: ${DB_USERNAME:-vetorflex_user}
+            MYSQL_PASSWORD: ${DB_PASSWORD:-}
+            MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-}
+        command:
+            [
+                '--character-set-server=utf8mb4',
+                '--collation-server=utf8mb4_unicode_ci',
+            ]
+        volumes: [vetorflex-mysql:/var/lib/mysql]
+        healthcheck:
+            test:
+                [
+                    'CMD-SHELL',
+                    'mysqladmin ping -h 127.0.0.1 -uroot -p"$${MYSQL_ROOT_PASSWORD}" --silent',
+                ]
+            interval: 10s
+            timeout: 5s
+            retries: 15
+        networks: [vetorflex]
+        logging: *logging
+
+volumes:
+    vetorflex-storage:
+    vetorflex-redis:
+    vetorflex-mysql:
+
+networks:
+    vetorflex:

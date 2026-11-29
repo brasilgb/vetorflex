@@ -2,11 +2,13 @@
 
 namespace App\Http\Requests\Customers;
 
+use App\Modules\Parties\Enums\AddressType;
 use App\Modules\Parties\Models\Party;
 use App\Modules\Parties\Rules\ValidBrazilianDocument;
 use App\Modules\Parties\Support\BrazilianDocument;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class StoreCustomerRequest extends FormRequest
@@ -17,6 +19,17 @@ class StoreCustomerRequest extends FormRequest
     public function authorize(): bool
     {
         return $this->user() !== null;
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'name.required' => 'Informe o nome do cliente.',
+            'addresses.*.type.enum' => 'Tipo de endereço inválido.',
+            'addresses.*.state.size' => 'Use a sigla da UF com 2 letras.',
+            'contacts.*.name.required_with' => 'Informe o nome do contato.',
+        ];
     }
 
     /**
@@ -44,7 +57,8 @@ class StoreCustomerRequest extends FormRequest
             'classification' => ['nullable', 'string', 'max:50'],
             'commercial_notes' => ['nullable', 'string'],
             'addresses' => ['sometimes', 'array'],
-            'addresses.*.type' => ['required_with:addresses', 'in:main,billing,shipping,other'],
+            'addresses.*.id' => ['nullable', 'integer'],
+            'addresses.*.type' => ['required_with:addresses', Rule::enum(AddressType::class)],
             'addresses.*.postal_code' => ['nullable', 'string', 'max:10'],
             'addresses.*.street' => ['nullable', 'string', 'max:255'],
             'addresses.*.number' => ['nullable', 'string', 'max:30'],
@@ -53,6 +67,7 @@ class StoreCustomerRequest extends FormRequest
             'addresses.*.city' => ['nullable', 'string', 'max:255'],
             'addresses.*.state' => ['nullable', 'string', 'size:2'],
             'contacts' => ['sometimes', 'array'],
+            'contacts.*.id' => ['nullable', 'integer'],
             'contacts.*.name' => ['required_with:contacts', 'string', 'max:255'],
             'contacts.*.position' => ['nullable', 'string', 'max:255'],
             'contacts.*.email' => ['nullable', 'email', 'max:255'],
@@ -73,7 +88,8 @@ class StoreCustomerRequest extends FormRequest
             $company = $this->attributes->get('company');
             $document = BrazilianDocument::normalize($this->input('document'));
 
-            if ($company !== null && Party::query()->where('company_id', $company->id)->where('document', $document)->exists()) {
+            // Uma pessoa já cadastrada (por exemplo, como fornecedor) é reaproveitada; só um segundo cliente é recusado.
+            if ($company !== null && Party::query()->customersOf($company)->where('parties.document', $document)->exists()) {
                 $validator->errors()->add('document', 'Já existe um cliente com este documento nesta empresa.');
             }
         }];

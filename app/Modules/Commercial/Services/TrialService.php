@@ -4,9 +4,13 @@ namespace App\Modules\Commercial\Services;
 
 use App\Models\User;
 use App\Modules\Commercial\Enums\CommercialStatus;
+use App\Modules\Commercial\Notifications\ContractConfirmedNotification;
+use App\Modules\Commercial\Notifications\TrialEndedNotification;
+use App\Modules\Commercial\Notifications\TrialEndingNotification;
 use App\Modules\Core\Services\AuditService;
 use App\Modules\Tenancy\Models\Company;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -60,24 +64,66 @@ class TrialService
         }
 
         $before = $company->trial_ends_at?->toIso8601String();
-        $company->update(['commercial_status' => CommercialStatus::Trial, 'trial_started_at' => $company->trial_started_at ?? now(), 'trial_ends_at' => $until->endOfDay()]);
+        $company->update(['commercial_status' => CommercialStatus::Trial, 'trial_started_at' => $company->trial_started_at ?? now(), 'trial_ends_at' => $until->endOfDay(), 'trial_reminder_sent_at' => null, 'trial_ended_notified_at' => null]);
         $this->audit->record('company.trial_extended', $company, $actor, $company, ['from' => $before, 'to' => $company->trial_ends_at?->toIso8601String(), 'reason' => $reason]);
 
         return $company;
     }
 
-    /** Registra a contratação expressa (sem cobrança automática). */
+    /** Registra a contratação expressa (sem cobrança automática). A confirmação é enviada só na primeira contratação. */
     public function contract(Company $company, User $actor, string $reason): Company
     {
+        $isFirst = $company->contracted_at === null;
         $company->update(['commercial_status' => CommercialStatus::Active, 'contracted_at' => $company->contracted_at ?? now()]);
         $this->audit->record('company.contracted', $company, $actor, $company, ['reason' => $reason]);
+
+        if ($isFirst) {
+            Notification::send($company->owners()->get(), new ContractConfirmedNotification($company, $this->applicationNames($company)));
+        }
 
         return $company;
     }
 
-    /** Marca como encerrados os testes vencidos (rotina diária); o bloqueio já vale pelo cálculo de `status`. */
+    /**
+     * Marca como encerrados os testes vencidos (rotina diária) e avisa os responsáveis uma única vez.
+     * O bloqueio de gravação já vale pelo cálculo de `status`.
+     */
     public function expireOverdue(): int
     {
-        return Company::query()->where('commercial_status', CommercialStatus::Trial)->where('trial_ends_at', '<', now())->update(['commercial_status' => CommercialStatus::Expired]);
+        $expired = Company::query()->where('commercial_status', CommercialStatus::Trial)->where('trial_ends_at', '<', now())->update(['commercial_status' => CommercialStatus::Expired]);
+
+        Company::query()->where('commercial_status', CommercialStatus::Expired)->where('status', 'active')->whereNull('trial_ended_notified_at')->whereNotNull('trial_ends_at')
+            ->orderBy('id')->each(function (Company $company): void {
+                // Marca antes de enviar: uma falha de envio não gera repetição em massa na próxima execução.
+                if (Company::query()->whereKey($company->id)->whereNull('trial_ended_notified_at')->update(['trial_ended_notified_at' => now()]) === 1) {
+                    Notification::send($company->owners()->get(), new TrialEndedNotification($company));
+                }
+            });
+
+        return $expired;
+    }
+
+    /** Avisa, uma vez por empresa, que o teste termina nos próximos dias (`commercial.trial_reminder_days`). */
+    public function remindEnding(): int
+    {
+        $sent = 0;
+        $days = max(1, (int) config('commercial.trial_reminder_days', 3));
+
+        Company::query()->where('commercial_status', CommercialStatus::Trial)->where('status', 'active')->whereNull('trial_reminder_sent_at')
+            ->whereBetween('trial_ends_at', [now(), now()->addDays($days)])
+            ->orderBy('id')->each(function (Company $company) use (&$sent): void {
+                if (Company::query()->whereKey($company->id)->whereNull('trial_reminder_sent_at')->update(['trial_reminder_sent_at' => now()]) === 1) {
+                    Notification::send($company->owners()->get(), new TrialEndingNotification($company));
+                    $sent++;
+                }
+            });
+
+        return $sent;
+    }
+
+    /** @return list<string> */
+    public function applicationNames(Company $company): array
+    {
+        return array_values($company->moduleAssignments()->whereNull('deactivated_at')->join('platform_modules', 'platform_modules.id', '=', 'company_modules.platform_module_id')->orderBy('platform_modules.sort_order')->pluck('platform_modules.name')->all());
     }
 }

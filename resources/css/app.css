@@ -7,15 +7,33 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * VetorFlex — design tokens (ver docs/DESIGN-SYSTEM.md).
+ *
+ * Paleta de referência do produto: azul profundo #101827, verde petróleo #0D9488, azul complementar #2563EB e fundo
+ * claro #F1F5F9. O verde de ação foi escurecido para #0F766E porque #0D9488 com texto branco tem contraste 3,7:1
+ * (abaixo do AA para texto); #0D9488 segue como cor de destaque gráfico. Todas as combinações de texto abaixo passam
+ * em WCAG AA (4,5:1); bordas de campos passam 3:1.
+ */
 @theme {
     --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
-        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
+        sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
         'Noto Color Emoji';
+    --font-display:
+        'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
 
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
     --radius-sm: calc(var(--radius) - 4px);
+    --radius-xl: calc(var(--radius) + 4px);
+    --radius-2xl: calc(var(--radius) + 8px);
+
+    --shadow-card:
+        0 1px 2px rgb(16 24 39 / 0.04), 0 1px 3px rgb(16 24 39 / 0.06);
+    --shadow-raised:
+        0 10px 30px -12px rgb(16 24 39 / 0.18), 0 2px 6px rgb(16 24 39 / 0.06);
+    --shadow-glow: 0 24px 60px -24px rgb(13 148 136 / 0.45);
 
     --color-background: var(--background);
     --color-foreground: var(--foreground);
@@ -27,10 +45,25 @@
     --color-popover-foreground: var(--popover-foreground);
 
     --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+
     --color-brand: var(--brand);
+    --color-brand-strong: var(--brand-strong);
+    --color-brand-vivid: var(--brand-vivid);
     --color-brand-foreground: var(--brand-foreground);
     --color-brand-soft: var(--brand-soft);
-    --color-primary-foreground: var(--primary-foreground);
+
+    --color-ink: var(--ink);
+    --color-ink-foreground: var(--ink-foreground);
+    --color-azure: var(--azure);
+    --color-azure-soft: var(--azure-soft);
+
+    --color-success: var(--success);
+    --color-success-soft: var(--success-soft);
+    --color-warning: var(--warning);
+    --color-warning-soft: var(--warning-soft);
+    --color-info: var(--info);
+    --color-info-soft: var(--info-soft);
 
     --color-secondary: var(--secondary);
     --color-secondary-foreground: var(--secondary-foreground);
@@ -64,81 +97,209 @@
     --color-sidebar-ring: var(--sidebar-ring);
 }
 
+/*
+ * `inline`: as utilidades usam var(--module) no próprio elemento, então a cor muda dentro de cada `.module-tone`
+ * (sem `inline`, o valor seria resolvido uma vez na raiz e herdado já calculado).
+ */
+@theme inline {
+    --color-module: var(--module);
+    --color-module-soft: var(--module-soft);
+}
+
 :root {
-    --background: oklch(1 0 0);
-    --brand: oklch(0.51 0.1 186);
-    --brand-foreground: oklch(0.985 0 0);
-    --brand-soft: oklch(0.96 0.03 180);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --destructive-foreground: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.87 0 0);
-    --chart-1: oklch(0.646 0.222 41.116);
-    --chart-2: oklch(0.6 0.118 184.704);
-    --chart-3: oklch(0.398 0.07 227.392);
-    --chart-4: oklch(0.828 0.189 84.429);
-    --chart-5: oklch(0.769 0.188 70.08);
     --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.87 0 0);
+
+    /* Marca */
+    --ink: #101827;
+    --ink-foreground: #f8fafc;
+    --brand: #0f766e;
+    --brand-strong: #115e59;
+    --brand-vivid: #0d9488;
+    --brand-foreground: #ffffff;
+    --brand-soft: #e6f4f2;
+    --azure: #2563eb;
+    --azure-soft: #e8effd;
+
+    /* Superfícies e texto */
+    --background: #f7f9fc;
+    --foreground: #101827;
+    --card: #ffffff;
+    --card-foreground: #101827;
+    --popover: #ffffff;
+    --popover-foreground: #101827;
+    --primary: #0f766e;
+    --primary-foreground: #ffffff;
+    --secondary: #eef2f7;
+    --secondary-foreground: #101827;
+    --muted: #f1f5f9;
+    --muted-foreground: #4f5d72;
+    --accent: #eef2f7;
+    --accent-foreground: #101827;
+    --border: #e2e8f0;
+    --input: #8a98ad;
+    --ring: #2563eb;
+
+    /* Estados */
+    --destructive: #c81e1e;
+    --destructive-foreground: #b91c1c;
+    --success: #047857;
+    --success-soft: #e7f6ef;
+    --warning: #92400e;
+    --warning-soft: #fdf3e1;
+    --info: #1d4ed8;
+    --info-soft: #e8effd;
+
+    /* Cor complementar do módulo atual (ver .module-tone) */
+    --module: var(--brand);
+    --module-soft: var(--brand-soft);
+
+    --chart-1: #0d9488;
+    --chart-2: #2563eb;
+    --chart-3: #7c3aed;
+    --chart-4: #d97706;
+    --chart-5: #db2777;
+
+    /* Menu lateral escuro (azul profundo da marca) */
+    --sidebar: #101827;
+    --sidebar-foreground: #cbd5e1;
+    --sidebar-primary: #2dd4bf;
+    --sidebar-primary-foreground: #042f2e;
+    --sidebar-accent: #1c2639;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: #1f2a3e;
+    --sidebar-ring: #60a5fa;
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --brand: oklch(0.7 0.12 182);
-    --brand-foreground: oklch(0.18 0.03 190);
-    --brand-soft: oklch(0.26 0.04 190);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.145 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.145 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.985 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.396 0.141 25.723);
-    --destructive-foreground: oklch(0.637 0.237 25.331);
-    --border: oklch(0.269 0 0);
-    --input: oklch(0.269 0 0);
-    --ring: oklch(0.439 0 0);
-    --chart-1: oklch(0.488 0.243 264.376);
-    --chart-2: oklch(0.696 0.17 162.48);
-    --chart-3: oklch(0.769 0.188 70.08);
-    --chart-4: oklch(0.627 0.265 303.9);
-    --chart-5: oklch(0.645 0.246 16.439);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.985 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(0.269 0 0);
-    --sidebar-ring: oklch(0.439 0 0);
+    --ink: #050a14;
+    --ink-foreground: #f8fafc;
+    --brand: #2dd4bf;
+    --brand-strong: #5eead4;
+    --brand-vivid: #14b8a6;
+    --brand-foreground: #042f2e;
+    --brand-soft: #0e2b2c;
+    --azure: #60a5fa;
+    --azure-soft: #13233f;
+
+    --background: #0b1120;
+    --foreground: #e6edf5;
+    --card: #111a2c;
+    --card-foreground: #e6edf5;
+    --popover: #111a2c;
+    --popover-foreground: #e6edf5;
+    --primary: #2dd4bf;
+    --primary-foreground: #042f2e;
+    --secondary: #1a2538;
+    --secondary-foreground: #e6edf5;
+    --muted: #162133;
+    --muted-foreground: #a0adc0;
+    --accent: #1a2538;
+    --accent-foreground: #e6edf5;
+    --border: #23314a;
+    --input: #52627d;
+    --ring: #60a5fa;
+
+    --destructive: #7f1d1d;
+    --destructive-foreground: #fca5a5;
+    --success: #6ee7b7;
+    --success-soft: #0d2a22;
+    --warning: #fcd34d;
+    --warning-soft: #2d2210;
+    --info: #93c5fd;
+    --info-soft: #13233f;
+
+    --chart-1: #2dd4bf;
+    --chart-2: #60a5fa;
+    --chart-3: #a78bfa;
+    --chart-4: #fbbf24;
+    --chart-5: #f472b6;
+
+    --sidebar: #070c18;
+    --sidebar-foreground: #cbd5e1;
+    --sidebar-primary: #2dd4bf;
+    --sidebar-primary-foreground: #042f2e;
+    --sidebar-accent: #162034;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: #172033;
+    --sidebar-ring: #60a5fa;
+}
+
+/*
+ * Identidade complementar por aplicação: a cor muda, os componentes e a navegação continuam os mesmos.
+ * Uso: <div class="module-tone" data-module="sales"> … bg-module-soft text-module … </div>
+ */
+.module-tone[data-module='customers'] {
+    --module: #6d28d9;
+    --module-soft: #f1ebfd;
+}
+.module-tone[data-module='products'] {
+    --module: #1d4ed8;
+    --module-soft: #e8effd;
+}
+.module-tone[data-module='inventory'] {
+    --module: #a15c07;
+    --module-soft: #fcf2e3;
+}
+.module-tone[data-module='purchases'] {
+    --module: #c2410c;
+    --module-soft: #fdede4;
+}
+.module-tone[data-module='sales'] {
+    --module: #047857;
+    --module-soft: #e7f6ef;
+}
+.module-tone[data-module='pos'] {
+    --module: #be123c;
+    --module-soft: #fdeaef;
+}
+.module-tone[data-module='finance'] {
+    --module: #4338ca;
+    --module-soft: #ecebfc;
+}
+.module-tone[data-module='payments'] {
+    --module: #0e7490;
+    --module-soft: #e3f4f8;
+}
+.module-tone[data-module='fiscal'] {
+    --module: #334155;
+    --module-soft: #eceff4;
+}
+
+.dark .module-tone[data-module='customers'] {
+    --module: #c4b5fd;
+    --module-soft: #231a3d;
+}
+.dark .module-tone[data-module='products'] {
+    --module: #93c5fd;
+    --module-soft: #13233f;
+}
+.dark .module-tone[data-module='inventory'] {
+    --module: #fcd34d;
+    --module-soft: #2d2210;
+}
+.dark .module-tone[data-module='purchases'] {
+    --module: #fdba74;
+    --module-soft: #2f1b10;
+}
+.dark .module-tone[data-module='sales'] {
+    --module: #6ee7b7;
+    --module-soft: #0d2a22;
+}
+.dark .module-tone[data-module='pos'] {
+    --module: #fda4af;
+    --module-soft: #2f1219;
+}
+.dark .module-tone[data-module='finance'] {
+    --module: #a5b4fc;
+    --module-soft: #1c1d40;
+}
+.dark .module-tone[data-module='payments'] {
+    --module: #67e8f9;
+    --module-soft: #0c2830;
+}
+.dark .module-tone[data-module='fiscal'] {
+    --module: #cbd5e1;
+    --module-soft: #1c2536;
 }
 
 @layer base {
@@ -146,7 +307,103 @@
         @apply border-border outline-ring/50;
     }
 
+    html {
+        -webkit-text-size-adjust: 100%;
+        text-rendering: optimizeLegibility;
+    }
+
     body {
         @apply bg-background text-foreground;
+        font-feature-settings: 'cv11', 'ss01';
+    }
+
+    h1,
+    h2,
+    h3,
+    .font-display {
+        font-family: var(--font-display);
+        letter-spacing: -0.015em;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+    }
+
+    ::selection {
+        background: color-mix(in oklab, var(--brand-vivid) 25%, transparent);
+    }
+}
+
+@layer components {
+    /* Grade decorativa das áreas de marca (landing, autenticação). */
+    .brand-grid {
+        background-image:
+            linear-gradient(
+                to right,
+                rgb(255 255 255 / 0.06) 1px,
+                transparent 1px
+            ),
+            linear-gradient(
+                to bottom,
+                rgb(255 255 255 / 0.06) 1px,
+                transparent 1px
+            );
+        background-size: 32px 32px;
+    }
+
+    .brand-grid-light {
+        background-image:
+            linear-gradient(
+                to right,
+                rgb(16 24 39 / 0.05) 1px,
+                transparent 1px
+            ),
+            linear-gradient(
+                to bottom,
+                rgb(16 24 39 / 0.05) 1px,
+                transparent 1px
+            );
+        background-size: 32px 32px;
+    }
+
+    .dark .brand-grid-light {
+        background-image:
+            linear-gradient(
+                to right,
+                rgb(255 255 255 / 0.05) 1px,
+                transparent 1px
+            ),
+            linear-gradient(
+                to bottom,
+                rgb(255 255 255 / 0.05) 1px,
+                transparent 1px
+            );
+    }
+
+    .brand-gradient {
+        background:
+            radial-gradient(
+                60% 80% at 85% 10%,
+                rgb(37 99 235 / 0.35),
+                transparent 60%
+            ),
+            radial-gradient(
+                70% 90% at 10% 100%,
+                rgb(13 148 136 / 0.45),
+                transparent 60%
+            ),
+            #101827;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
     }
 }

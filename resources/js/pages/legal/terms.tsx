@@ -66,18 +66,20 @@ export default function Terms({
     ];
 
     return (
-        <PublicShell company={contact.company}>
+        <PublicShell contact={contact}>
             <Head title="Termos de uso" />
-            <article className="space-y-6">
+            <div className="space-y-6">
                 <header className="space-y-1">
-                    <h1 className="text-3xl font-semibold">Termos de uso</h1>
+                    <h1 className="text-3xl font-bold tracking-tight">
+                        Termos de uso
+                    </h1>
                     <p className="text-sm text-muted-foreground">
                         Versão {version}
                     </p>
                 </header>
                 {sections.map(([title, paragraphs]) => (
                     <section key={title} className="space-y-2">
-                        <h2 className="text-lg font-medium">{title}</h2>
+                        <h2 className="text-lg font-semibold">{title}</h2>
                         <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
                             {paragraphs.map((text) => (
                                 <li key={text}>{text}</li>
@@ -85,7 +87,7 @@ export default function Terms({
                         </ul>
                     </section>
                 ))}
-            </article>
+            </div>
         </PublicShell>
     );
 }

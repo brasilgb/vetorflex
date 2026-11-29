@@ -1,14 +1,13 @@
 # Implantação e rollback
 
-Guia para publicar o VetorFlex em produção. Nenhum deploy foi executado até a OMNICHANNEL-11; publicar exige
-autorização do proprietário.
+Guia para publicar o VetorFlex em produção. Nenhum deploy foi executado até a OMNICHANNEL-12; publicar exige
+autorização do proprietário. O roteiro de conferência está em `PRODUCTION-CHECKLIST.md` e parte dele é verificada por
+`php artisan vetorflex:production-check`.
 
 ## Requisitos
 
 - **PHP 8.4** com as extensões: `pdo_mysql`, `mbstring`, `bcmath`, `intl`, `gd`, `zip`, `openssl`, `curl`, `fileinfo` e `redis` (phpredis) ou `predis`.
-- **Banco**: MySQL 8.4 (alvo de produção) ou MariaDB 11.
-    - As migrations rodam no MariaDB 11.8 local.
-    - Nesta etapa não foi possível validar no MySQL 8.4 (ver "Validação no MySQL 8.4").
+- **Banco**: MySQL 8.4 (alvo de produção), validado na OMNICHANNEL-12 (ver "Validação no MySQL 8.4"). O MariaDB 11.8 segue em uso no desenvolvimento local.
 - **Redis 7**: filas, cache e sessão em produção.
 - **Node 20+**: só para gerar os assets (`npm ci && npm run build`). O servidor não precisa de Node em execução.
 - **Servidor web**: Nginx ou Caddy com HTTPS, apontando para `public/`.
@@ -53,19 +52,34 @@ Todas são guardadas criptografadas com a `APP_KEY`.
     - Monitore também a fila: idade do job mais antigo e a tabela `failed_jobs`.
     - Monitore o último `schedule:run`.
 
-### Docker Compose
+### Docker (produção)
 
-`compose.yaml` serve ao desenvolvimento local e não está pronto para produção:
+Desde a OMNICHANNEL-12 há imagem própria e pilha de produção, validadas localmente:
 
-- o serviço `worker` usa `php:8.4-cli` puro, sem `pdo_mysql` nem a extensão do Redis;
-- não há serviço de agendador.
+- `Dockerfile` com alvos:
+    - `app`: PHP-FPM 8.4 Alpine com `pdo_mysql`, `redis`, `gd`, `intl`, `bcmath`, `zip`, `pcntl` e `opcache`; roda como `www-data`, com _health check_ por `cgi-fcgi` e `opcache.validate_timestamps=0`;
+    - `web`: Nginx com os arquivos públicos compilados e cabeçalhos de segurança.
+- `compose.production.yaml`:
+    - `app`, `worker` (`queue:work redis`), `scheduler` (`schedule:work`), `web` e `redis` (AOF);
+    - MySQL 8.4 opcional (perfil `database`);
+    - volumes persistentes (`vetorflex-storage`, `vetorflex-redis`, `vetorflex-mysql`), `restart: unless-stopped`, logs `json-file` com rotação e _health checks_ em todos os serviços.
+- `docker/entrypoint.sh`:
+    - recusa iniciar sem `APP_KEY`;
+    - gera os caches (`php artisan optimize`) com as variáveis reais;
+    - **não** roda migrations.
+- `.env.production.example`: modelo das variáveis. O `.env.production` real fica fora do Git (permissão `600`).
 
-Antes de usar contêineres em produção:
+Padrões reaproveitados da infraestrutura do VetorOS: imagem PHP-FPM + worker e agendador como serviços da mesma imagem, cópia do build do front-end, logs com rotação e proxy HTTPS da `infra-abrasil`. Não há dependência entre as aplicações: o VetorFlex tem rede, Redis e volumes próprios. Para usar o MySQL compartilhado da `infra-abrasil`, crie o banco e o usuário dedicados (como em `mysql-init/01-databases.sh`) e aponte `DB_HOST` para ele.
 
-- crie uma imagem própria com as extensões acima;
-- acrescente um serviço `scheduler` (`php artisan schedule:work`) e o servidor web.
+```bash
+cp .env.production.example .env.production && chmod 600 .env.production   # preencher
+docker compose -f compose.production.yaml --env-file .env.production build
+docker compose -f compose.production.yaml --env-file .env.production up -d
+docker compose -f compose.production.yaml exec app php artisan migrate --force     # após o backup
+docker compose -f compose.production.yaml exec app php artisan vetorflex:production-check
+```
 
-Isso não foi feito nesta etapa porque não havia Docker disponível para validar.
+`compose.yaml` continua sendo só para desenvolvimento (MySQL e Redis locais). O worker dele passou a usar a base PHP da imagem de produção, que tem as extensões.
 
 ## HTTPS e domínio
 
@@ -146,20 +160,25 @@ As migrations das etapas são aditivas. Quando alguma exigir janela, a etapa inf
 
 ## Validação no MySQL 8.4
 
-Ainda pendente: o ambiente desta etapa não tem Docker nem MySQL 8.4 (só MariaDB 11.8). Para validar:
+Concluída na OMNICHANNEL-12, com MySQL 8.4.11 em contêiner temporário (`utf8mb4_unicode_ci`, `sql_mode` padrão do 8.4 com `ONLY_FULL_GROUP_BY` e `STRICT_TRANS_TABLES`):
+
+- `migrate` completo (38 migrations), `migrate:reset` e nova aplicação;
+- seeders, incluindo os demonstrativos de ambiente local;
+- regressão completa com `php artisan test --parallel` apontando para o MySQL 8.4;
+- esquema conferido:
+    - 95 tabelas InnoDB, todas em `utf8mb4_unicode_ci`;
+    - 35 colunas JSON;
+    - 243 chaves estrangeiras e 475 índices;
+    - nenhum nome acima de 64 caracteres;
+- transações com isolamento `REPEATABLE-READ`.
+
+Resultado final: 573 aprovados e 2 ignorados (575 testes). O único teste que divergiu na primeira rodada revelou que o vínculo de modelo da rota rodava antes da checagem de RootAdmin: um usuário comum recebia 404 em vez de 403 conforme o identificador existisse ou não. Isso foi corrigido com a prioridade de middleware em `bootstrap/app.php`. Detalhes em `OMNICHANNEL-12.md`.
+
+Para repetir:
 
 ```bash
-docker compose up -d mysql redis
-DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=33076 DB_DATABASE=omnichannel DB_USERNAME=omnichannel DB_PASSWORD=secret \
-  php artisan migrate:fresh --seed --force
-DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=33076 DB_DATABASE=omnichannel_test DB_USERNAME=root DB_PASSWORD=root \
+docker run -d --name vf-mysql84 -e MYSQL_ROOT_PASSWORD=<senha-local> -p 127.0.0.1:33084:3306 mysql:8.4 \
+  --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=33084 DB_DATABASE=vetorflex_test DB_USERNAME=root DB_PASSWORD=<senha-local> \
   php artisan test --parallel
 ```
-
-Pontos de atenção:
-
-- nomes de índices e FKs explícitos (limite de 64 caracteres, já respeitado);
-- colunas JSON;
-- `decimal` com `BigDecimal`;
-- `whereJsonContains`;
-- ordenação de colação `utf8mb4_0900_ai_ci`, diferente da `utf8mb4_unicode_ci`/`uca1400` do MariaDB.

@@ -59,6 +59,8 @@ class FortifyServiceProvider extends ServiceProvider
             'email' => $request->email,
             'token' => $request->route('token'),
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
+            // Link de convite (empresa cadastrada pela plataforma): mesmo fluxo seguro, texto de aceite de convite.
+            'invitation' => $request->boolean('convite'),
         ]));
 
         Fortify::requestPasswordResetLinkView(fn (Request $request) => Inertia::render('auth/forgot-password', [

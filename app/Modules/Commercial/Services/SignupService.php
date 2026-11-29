@@ -5,6 +5,7 @@ namespace App\Modules\Commercial\Services;
 use App\Models\User;
 use App\Modules\Commercial\Data\ProvisioningRequest;
 use App\Modules\Commercial\Models\Signup;
+use App\Modules\Commercial\Notifications\WelcomeNotification;
 use App\Modules\Tenancy\Models\Company;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -20,7 +21,7 @@ use Throwable;
  */
 class SignupService
 {
-    public function __construct(private ApplicationCatalog $catalog, private CompanyProvisioning $provisioning) {}
+    public function __construct(private ApplicationCatalog $catalog, private CompanyProvisioning $provisioning, private TrialService $trials) {}
 
     /**
      * @param  array{name: string, email: string, password: string, company_name: string, company_document?: string|null, modules: list<string>, idempotency_key: string}  $data
@@ -111,7 +112,13 @@ class SignupService
             return null;
         }
 
-        $signup->update(['status' => Signup::PROVISIONED, 'company_id' => $company->id, 'error' => null, 'provisioned_at' => now()]);
+        // A troca de situação é condicional: só quem efetivamente concluiu envia as boas-vindas (sem duplicidade).
+        $updated = Signup::query()->whereKey($signup->id)->where('status', '!=', Signup::PROVISIONED)->update(['status' => Signup::PROVISIONED, 'company_id' => $company->id, 'error' => null, 'provisioned_at' => now()]);
+        $signup->refresh();
+
+        if ($updated === 1) {
+            $user->notify(new WelcomeNotification($company, $this->trials->applicationNames($company)));
+        }
 
         return $company;
     }

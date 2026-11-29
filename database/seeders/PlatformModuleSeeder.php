@@ -41,7 +41,7 @@ class PlatformModuleSeeder extends Seeder
     public function run(): void
     {
         foreach ([
-            ['identifier' => 'customers', 'name' => 'Clientes', 'description' => 'Base de clientes da empresa.', 'dependencies' => [], 'permissions' => CustomerPermission::catalog()],
+            ['identifier' => 'customers', 'name' => 'Clientes', 'description' => 'Base de clientes da empresa: pessoas físicas e jurídicas, endereços, contatos, dados comerciais, importação e exportação.', 'dependencies' => [], 'permissions' => CustomerPermission::catalog(), 'development_status' => PlatformModule::IMPLEMENTED, 'version' => '1.0.0'],
             ['identifier' => 'products', 'name' => 'Produtos', 'description' => 'Catálogo de produtos e serviços.', 'dependencies' => [], 'permissions' => ProductPermission::catalog(), 'development_status' => PlatformModule::IMPLEMENTED, 'version' => '1.0.0'],
             ['identifier' => 'purchases', 'name' => 'Compras', 'description' => 'Fornecedores, pedidos de compra, recebimentos, custo médio e devoluções.', 'dependencies' => [], 'optional_integrations' => ['products', 'inventory', 'finance'], 'permissions' => PurchasePermission::catalog(), 'development_status' => PlatformModule::IMPLEMENTED, 'version' => '1.0.0'],
             ['identifier' => 'sales', 'name' => 'Vendas', 'description' => 'Orçamentos, pedidos de venda, atendimentos, devoluções e indicadores comerciais.', 'dependencies' => [], 'optional_integrations' => ['customers', 'products', 'inventory', 'finance', 'pos'], 'permissions' => SalePermission::catalog(), 'development_status' => PlatformModule::IMPLEMENTED, 'version' => '1.0.0'],

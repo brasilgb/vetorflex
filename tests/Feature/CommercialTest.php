@@ -3,6 +3,8 @@
 use App\Models\User;
 use App\Modules\Commercial\Data\ProvisioningRequest;
 use App\Modules\Commercial\Models\ContactRequest;
+use App\Modules\Commercial\Notifications\CompanyCreatedNotification;
+use App\Modules\Commercial\Notifications\CompanyInvitation;
 use App\Modules\Commercial\Services\CompanyProvisioning;
 use App\Modules\Core\Models\AuditLog;
 use App\Modules\Customers\Enums\CustomerPermission;
@@ -143,8 +145,15 @@ test('the root admin provisions a company with the same service, linking or invi
     $workshop = Company::query()->where('slug', 'oficina-nova')->sole();
     expect($workshop->commercial_status->value)->toBe('active');
     $newOwner = User::query()->where('email', 'nova@exemplo.test')->sole();
-    Notification::assertSentTo($newOwner, ResetPassword::class);
-    Notification::assertNotSentTo($existing, ResetPassword::class);
+    // Novo responsável recebe o convite (link seguro para criar a senha); o existente, a confirmação da criação.
+    Notification::assertSentTo($newOwner, CompanyInvitation::class, function (CompanyInvitation $notification) use ($newOwner): bool {
+        $mail = $notification->toMail($newOwner);
+
+        return str_contains((string) $mail->actionUrl, 'convite=1') && str_contains((string) $mail->subject, 'Oficina Nova');
+    });
+    Notification::assertSentTo($existing, CompanyCreatedNotification::class, fn (CompanyCreatedNotification $notification): bool => $notification->company->is($market) && collect($notification->applications)->sort()->values()->all() === ['Customers', 'Sales']);
+    Notification::assertNotSentTo($existing, CompanyInvitation::class);
+    Notification::assertNotSentTo([$existing, $newOwner], ResetPassword::class);
 
     $this->get('/rootadmin/companies?commercial=trial')->assertInertia(fn ($page) => $page->has('companies', 1)->where('companies.0.slug', 'mercado-bom')->where('counts.active', 1));
 });

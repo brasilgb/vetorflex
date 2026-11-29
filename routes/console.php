@@ -63,6 +63,11 @@ Schedule::command('fiscal:reconcile')->everyFiveMinutes()->withoutOverlapping();
 
 Artisan::command('commercial:expire-trials', function (TrialService $trials) {
     $this->info('Períodos de teste encerrados: '.$trials->expireOverdue().'.');
-})->purpose('Marca como encerrados os períodos de teste vencidos (o bloqueio de gravação já vale pelo vencimento)');
+})->purpose('Marca como encerrados os períodos de teste vencidos e avisa os responsáveis (uma vez por empresa)');
+
+Artisan::command('commercial:remind-trials', function (TrialService $trials) {
+    $this->info('Avisos de fim de teste enviados: '.$trials->remindEnding().'.');
+})->purpose('Avisa os responsáveis, uma vez por empresa, que o período de teste está terminando');
 
 Schedule::command('commercial:expire-trials')->dailyAt('00:10');
+Schedule::command('commercial:remind-trials')->dailyAt('09:00');

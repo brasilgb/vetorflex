@@ -517,12 +517,12 @@ export function AppSidebar() {
             </SidebarHeader>
 
             {tenant.companies.length > 0 && (
-                <div className="px-2 pb-2">
+                <div className="px-2 pb-2 group-data-[collapsible=icon]:hidden">
                     <label className="sr-only" htmlFor="active-company">
                         Empresa ativa
                     </label>
                     <select
-                        className="w-full rounded-md border bg-background p-2 text-sm"
+                        className="w-full rounded-lg border border-sidebar-border bg-sidebar-accent p-2 text-sm text-sidebar-accent-foreground group-data-[collapsible=icon]:hidden focus-visible:outline-2 focus-visible:outline-sidebar-ring"
                         id="active-company"
                         value={tenant.activeCompany?.id ?? ''}
                         onChange={(event) =>

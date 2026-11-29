@@ -22,8 +22,9 @@ export default function Pagination({
                           ? 'Próxima'
                           : link.label;
                 const className = cn(
-                    'rounded-md px-3 py-1 text-sm',
-                    link.active && 'bg-muted font-medium',
+                    'inline-flex h-9 min-w-9 items-center justify-center rounded-md px-3 text-sm',
+                    link.active &&
+                        'bg-primary font-semibold text-primary-foreground',
                 );
 
                 return link.url === null ? (
@@ -38,7 +39,10 @@ export default function Pagination({
                         key={index}
                         href={link.url}
                         aria-current={link.active ? 'page' : undefined}
-                        className={cn(className, 'hover:bg-muted')}
+                        className={cn(
+                            className,
+                            !link.active && 'hover:bg-accent',
+                        )}
                         preserveScroll
                     >
                         {label}

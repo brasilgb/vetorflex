@@ -1,0 +1,5 @@
+@extends('errors.minimal-brand')
+@section('code', '503')
+@section('title', 'Estamos em manutenção')
+@section('message', 'O VetorFlex está passando por uma atualização rápida. Seus dados estão seguros. Volte em alguns minutos.')
+@section('action', 'Atualizar a página')

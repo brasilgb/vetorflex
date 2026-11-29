@@ -34,8 +34,9 @@ services:
             interval: 10s
             timeout: 5s
             retries: 10
+    # Worker de desenvolvimento: usa a base PHP da imagem de produção (com pdo_mysql e redis) e o código montado.
     worker:
-        image: php:8.4-cli
+        build: { context: ., target: php-base }
         working_dir: /var/www/html
         command: php artisan queue:work redis --tries=3 --timeout=90
         volumes:

@@ -29,6 +29,7 @@ export function NavMain({ items }: { items: NavItem[] }) {
                                     : isCurrentOrParentUrl(item.href)
                             }
                             tooltip={{ children: item.title }}
+                            className="data-[active=true]:[&>svg]:text-sidebar-primary"
                         >
                             <Link href={item.href} prefetch>
                                 {item.icon && <item.icon />}

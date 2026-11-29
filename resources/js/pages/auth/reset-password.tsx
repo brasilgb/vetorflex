@@ -1,4 +1,6 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, setLayoutProps } from '@inertiajs/react';
+import { useEffect } from 'react';
+import { KeyRound } from 'lucide-react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
@@ -11,12 +13,38 @@ type Props = {
     token: string;
     email: string;
     passwordRules: string;
+    invitation?: boolean;
 };
 
-export default function ResetPassword({ token, email, passwordRules }: Props) {
+export default function ResetPassword({
+    token,
+    email,
+    passwordRules,
+    invitation = false,
+}: Props) {
+    useEffect(() => {
+        if (!invitation) {
+            return;
+        }
+
+        setLayoutProps({
+            title: 'Aceite o convite',
+            description:
+                'Você foi indicado como responsável por uma empresa no VetorFlex. Crie sua senha para acessar.',
+            aside: {
+                title: 'Sua equipe já está esperando por você.',
+                points: [
+                    'A empresa e as aplicações já foram preparadas',
+                    'Depois de entrar, convide quem trabalha com você',
+                    'Permissões individuais por pessoa',
+                ],
+            },
+        });
+    }, [invitation]);
+
     return (
         <>
-            <Head title="Nova senha" />
+            <Head title={invitation ? 'Aceitar convite' : 'Nova senha'} />
 
             <Form
                 {...update.form()}
@@ -34,29 +62,37 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                                 name="email"
                                 autoComplete="email"
                                 value={email}
+                                className="h-11 bg-muted"
                                 readOnly
                             />
                             <InputError message={errors.email} />
                         </div>
                         <div className="grid gap-2">
-                            <Label htmlFor="password">Nova senha</Label>
+                            <Label htmlFor="password">
+                                {invitation ? 'Crie sua senha' : 'Nova senha'}
+                            </Label>
                             <PasswordInput
                                 id="password"
                                 name="password"
                                 autoComplete="new-password"
                                 autoFocus
+                                className="h-11"
                                 passwordrules={passwordRules}
+                                aria-invalid={
+                                    errors.password ? true : undefined
+                                }
                             />
                             <InputError message={errors.password} />
                         </div>
                         <div className="grid gap-2">
                             <Label htmlFor="password_confirmation">
-                                Confirme a nova senha
+                                Confirme a senha
                             </Label>
                             <PasswordInput
                                 id="password_confirmation"
                                 name="password_confirmation"
                                 autoComplete="new-password"
+                                className="h-11"
                                 passwordrules={passwordRules}
                             />
                             <InputError
@@ -65,12 +101,19 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                         </div>
                         <Button
                             type="submit"
-                            className="w-full"
+                            size="lg"
+                            className="h-11 w-full text-base"
                             disabled={processing}
                             data-test="reset-password-button"
                         >
-                            {processing && <Spinner />}
-                            Salvar nova senha
+                            {processing ? (
+                                <Spinner />
+                            ) : (
+                                <KeyRound aria-hidden="true" />
+                            )}
+                            {invitation
+                                ? 'Criar senha e acessar'
+                                : 'Salvar nova senha'}
                         </Button>
                     </>
                 )}
@@ -81,5 +124,6 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
 
 ResetPassword.layout = {
     title: 'Criar nova senha',
-    description: 'Use ao menos 8 caracteres.',
+    description:
+        'Escolha uma senha forte, que você não use em outros serviços.',
 };

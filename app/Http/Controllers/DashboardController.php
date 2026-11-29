@@ -13,33 +13,56 @@ use Inertia\Response;
 
 /**
  * Painel inicial. Conclui um cadastro pendente (recuperação segura se o provisionamento falhou), seleciona a empresa
- * automaticamente quando o usuário só tem uma e mostra apenas as aplicações habilitadas.
+ * automaticamente quando o usuário só tem uma e mostra apenas as aplicações habilitadas. Sem empresa ativa, mostra a
+ * tela de acesso (seleção de empresa, empresa suspensa, conta sem vínculo ou cadastro pendente).
  */
 class DashboardController extends Controller
 {
+    private const FIRST_ACCESS = 'vetorflex.first_access';
+
     public function __invoke(Request $request, TenantContext $tenants, SignupService $signups, SubscriberOverview $overview): Response|RedirectResponse
     {
         $user = $request->user();
+
+        // Retorno da verificação de e-mail (`?verified=1`): mostra as boas-vindas no primeiro acesso ao painel.
+        if ($request->boolean('verified')) {
+            $request->session()->flash(self::FIRST_ACCESS, true);
+        }
+
         $provisioned = $signups->provisionPendingFor($user);
         $companies = $tenants->companiesFor($user);
         $active = $tenants->activeCompany($request);
 
         if ($provisioned !== null && $companies->contains('id', $provisioned->id)) {
             $request->session()->put(TenantContext::SESSION_KEY, $provisioned->id);
+            $request->session()->flash(self::FIRST_ACCESS, true);
 
             return to_route('dashboard');
         }
 
         if ($active === null && $companies->count() === 1) {
             $request->session()->put(TenantContext::SESSION_KEY, $companies->first()->id);
+            $request->session()->keep([self::FIRST_ACCESS]);
 
             return to_route('dashboard');
         }
 
+        $pendingSignup = Signup::query()->where('user_id', $user->id)->where('status', Signup::FAILED)->exists();
+
+        if ($active === null) {
+            return Inertia::render('auth/select-company', [
+                'companies' => array_values($companies->map->only(['id', 'name'])->all()),
+                // Empresas suspensas não podem ser acessadas; o usuário vê o motivo em vez de uma lista vazia.
+                'suspended' => array_values($user->companies()->where('companies.status', 'suspended')->wherePivot('is_active', true)->orderBy('companies.name')->pluck('companies.name')->all()),
+                'pendingSignup' => $pendingSignup,
+                'isRootAdmin' => (bool) $user->is_root_admin,
+            ]);
+        }
+
         return Inertia::render('dashboard', [
-            'overview' => $active === null ? null : $overview->for($active),
-            'companies' => $active === null ? array_values($companies->map->only(['id', 'name'])->all()) : [],
-            'pendingSignup' => Signup::query()->where('user_id', $user->id)->where('status', Signup::FAILED)->exists(),
+            'overview' => $overview->for($active),
+            'pendingSignup' => $pendingSignup,
+            'firstAccess' => (bool) $request->session()->get(self::FIRST_ACCESS, false),
             'isRootAdmin' => (bool) $user->is_root_admin,
         ]);
     }

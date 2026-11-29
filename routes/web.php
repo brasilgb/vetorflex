@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Fiscal\FiscalWebhookController;
 use App\Http\Controllers\Payments\PaymentWebhookController;
 use App\Http\Controllers\Public\LandingController;
+use App\Http\Controllers\Public\SeoController;
 use App\Http\Controllers\Public\SignupController;
 use App\Http\Controllers\RootAdmin\AdministratorController;
 use App\Http\Controllers\RootAdmin\AuditLogController;
@@ -20,9 +21,12 @@ use App\Http\Controllers\RootAdmin\PlatformSettingsController;
 use App\Http\Controllers\RootAdmin\PlatformUserController;
 use App\Http\Controllers\Tenant\ActiveCompanyController;
 use App\Http\Controllers\Tenant\CompanyApplicationController;
+use App\Http\Controllers\Tenant\SubscriptionController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [LandingController::class, 'index'])->name('home');
+Route::get('robots.txt', [SeoController::class, 'robots'])->name('robots');
+Route::get('sitemap.xml', [SeoController::class, 'sitemap'])->name('sitemap');
 Route::get('privacidade', [LandingController::class, 'privacy'])->name('legal.privacy');
 Route::get('termos', [LandingController::class, 'terms'])->name('legal.terms');
 Route::post('contato', [LandingController::class, 'contact'])->middleware('throttle:contact')->name('contact.store');
@@ -57,6 +61,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     require __DIR__.'/fiscal.php';
 
     Route::middleware('tenant')->group(function (): void {
+        Route::get('assinatura', SubscriptionController::class)->name('subscription.show');
         Route::get('company/members', [CompanyMemberController::class, 'index'])->name('company.members.index');
         Route::get('company/applications', [CompanyApplicationController::class, 'index'])->name('company.applications.index');
         Route::post('company/applications', [CompanyApplicationController::class, 'store'])->name('company.applications.store');

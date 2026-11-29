@@ -77,3 +77,31 @@ As permissões iniciais são implícitas: o proprietário tem todas as permissõ
 
 - `/`: página comercial com o cardápio real, imagens da interface real (geradas do ambiente de demonstração em `public/images/landing`, exibidas só se existirem), perguntas frequentes e contato.
 - `/termos` e `/privacidade`: versão `config('commercial.terms_version')`. **O texto precisa de revisão jurídica antes da publicação.**
+
+## E-mails da jornada (OMNICHANNEL-12)
+
+Todos usam o tema `vetorflex`, que traz o logotipo, o rodapé da ABrasilSistemas e o texto em português. As notificações novas ficam em `app/Modules/Commercial/Notifications` e vão para a fila (exceto verificação e senha, que seguem o Fortify).
+
+| Mensagem                                                     | Quando                                                                                   | Proteção contra duplicidade                                                                    |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Verificação de e-mail                                        | Cadastro público (Fortify)                                                               | —                                                                                              |
+| Recuperação de senha                                         | "Esqueci minha senha" (Fortify)                                                          | Limite do broker de senhas                                                                     |
+| Convite (`CompanyInvitation`)                                | RootAdmin cadastra empresa com responsável novo; link com o token de senha e `convite=1` | Um por cadastro                                                                                |
+| Confirmação de empresa criada (`CompanyCreatedNotification`) | RootAdmin cadastra empresa para responsável que já tem conta                             | Um por cadastro                                                                                |
+| Boas-vindas (`WelcomeNotification`)                          | Ambiente do cadastro público pronto, já confirmando a criação da empresa                 | Troca condicional de situação do `Signup` (uma só vez, mesmo com repetição do provisionamento) |
+| Fim do teste próximo (`TrialEndingNotification`)             | `commercial:remind-trials` (diário, 09:00), `commercial.trial_reminder_days` antes       | `companies.trial_reminder_sent_at`                                                             |
+| Teste encerrado (`TrialEndedNotification`)                   | `commercial:expire-trials` (diário, 00:10)                                               | `companies.trial_ended_notified_at`                                                            |
+| Contratação confirmada (`ContractConfirmedNotification`)     | Primeira contratação registrada pelo RootAdmin                                           | Só quando `contracted_at` estava vazio                                                         |
+
+A prorrogação do teste limpa as duas marcas de aviso, para que os avisos voltem a valer no novo prazo.
+
+## Telas de acesso e da conta (OMNICHANNEL-12)
+
+- `auth/select-company`: aparece quando não há empresa ativa e trata quatro casos:
+    - escolha entre várias empresas;
+    - empresa suspensa, com o motivo e o contato;
+    - conta sem vínculo, ou acesso ao RootAdmin;
+    - cadastro cujo ambiente ainda não foi criado, com nova tentativa.
+- `auth/trial-ended` (`/assinatura`): período de teste encerrado. Os dados continuam preservados e consultáveis, a gravação fica bloqueada e a tela leva ao contato comercial. Com o teste ativo ou a empresa contratada, a rota volta ao painel.
+- `auth/reset-password?convite=1`: o mesmo fluxo seguro de senha, com o texto de aceite de convite.
+- Primeiro acesso: ao voltar da verificação de e-mail, o painel mostra as boas-vindas uma única vez.

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Public;
 use App\Http\Controllers\Controller;
 use App\Modules\Commercial\Models\ContactRequest;
 use App\Modules\Commercial\Services\ApplicationCatalog;
+use App\Support\Seo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -23,17 +24,23 @@ class LandingController extends Controller
             'trialDays' => (int) config('commercial.trial_days'),
             'contact' => $this->contactInfo(),
             'screenshots' => $this->screenshots(),
+            'seo' => Seo::page(
+                'VetorFlex — Gestão modular para pequenos negócios',
+                'Monte seu sistema de gestão com as aplicações que sua empresa precisa: vendas, caixa, estoque, compras, financeiro, Pix e notas fiscais. Teste grátis por '.(int) config('commercial.trial_days').' dias.',
+                'home',
+                Seo::organization(),
+            ),
         ]);
     }
 
     public function privacy(): Response
     {
-        return Inertia::render('legal/privacy', ['version' => config('commercial.terms_version'), 'contact' => $this->contactInfo()]);
+        return Inertia::render('legal/privacy', ['version' => config('commercial.terms_version'), 'contact' => $this->contactInfo(), 'seo' => Seo::page('Política de privacidade — VetorFlex', 'Como o VetorFlex, produto da ABrasilSistemas, trata os dados pessoais de clientes e usuários.', 'legal.privacy')]);
     }
 
     public function terms(): Response
     {
-        return Inertia::render('legal/terms', ['version' => config('commercial.terms_version'), 'trialDays' => (int) config('commercial.trial_days'), 'contact' => $this->contactInfo()]);
+        return Inertia::render('legal/terms', ['version' => config('commercial.terms_version'), 'trialDays' => (int) config('commercial.trial_days'), 'contact' => $this->contactInfo(), 'seo' => Seo::page('Termos de uso — VetorFlex', 'Condições de uso da plataforma VetorFlex, período de teste e contratação das aplicações.', 'legal.terms')]);
     }
 
     public function contact(Request $request): RedirectResponse
@@ -58,19 +65,33 @@ class LandingController extends Controller
 
     /**
      * Capturas da interface real (geradas a partir do ambiente de demonstração), exibidas somente se existirem.
+     * WebP otimizado tem prioridade sobre PNG.
      *
-     * @return list<array{src: string, alt: string}>
+     * @return list<array{key: string, src: string, alt: string}>
      */
     private function screenshots(): array
     {
         $images = [
-            'painel' => 'Painel inicial do assinante com as aplicações contratadas',
-            'vendas' => 'Tela de vendas com pedidos e indicadores',
-            'pdv' => 'Frente de caixa (PDV) em uso',
+            'painel' => 'Painel do assinante com as aplicações contratadas e os números do dia',
             'mobile' => 'Painel do VetorFlex no celular',
+            'vendas' => 'Vendas: pedidos, orçamentos e indicadores',
+            'pdv' => 'Frente de caixa (PDV) pronta para o balcão',
+            'estoque' => 'Estoque com saldos por depósito e alertas',
+            'financeiro' => 'Financeiro com contas a pagar, a receber e fluxo de caixa',
         ];
+        $found = [];
 
-        return array_values(array_filter(array_map(fn (string $file, string $alt): ?array => is_file(public_path("images/landing/{$file}.png")) ? ['src' => "/images/landing/{$file}.png", 'alt' => $alt] : null, array_keys($images), $images)));
+        foreach ($images as $key => $alt) {
+            foreach (['webp', 'png'] as $extension) {
+                if (is_file(public_path("images/landing/{$key}.{$extension}"))) {
+                    $found[] = ['key' => $key, 'src' => "/images/landing/{$key}.{$extension}", 'alt' => $alt];
+
+                    break;
+                }
+            }
+        }
+
+        return $found;
     }
 
     /** @return array{email: string|null, whatsapp: string|null, company: string} */

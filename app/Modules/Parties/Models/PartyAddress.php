@@ -6,6 +6,20 @@ use App\Modules\Parties\Enums\AddressType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property int $id
+ * @property int $company_id
+ * @property int $party_id
+ * @property AddressType $type
+ * @property string|null $postal_code
+ * @property string|null $street
+ * @property string|null $number
+ * @property string|null $complement
+ * @property string|null $district
+ * @property string|null $city
+ * @property string|null $state
+ * @property string|null $country
+ */
 class PartyAddress extends Model
 {
     protected $fillable = ['company_id', 'party_id', 'type', 'postal_code', 'street', 'number', 'complement', 'district', 'city', 'state', 'country'];

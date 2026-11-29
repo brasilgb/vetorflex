@@ -14,6 +14,7 @@ void createInertiaApp({
         switch (true) {
             case name === 'welcome':
             case name.startsWith('legal/'):
+            case name.startsWith('errors/'):
             case name === 'pos/register':
             case name === 'pos/receipt':
                 return null;

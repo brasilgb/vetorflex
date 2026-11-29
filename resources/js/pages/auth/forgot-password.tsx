@@ -1,4 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
+import { MailCheck, Send } from 'lucide-react';
 import InputError from '@/components/input-error';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
@@ -16,9 +17,18 @@ export default function ForgotPassword({ status }: { status?: string }) {
             {status && (
                 <p
                     role="status"
-                    className="rounded-md bg-brand-soft p-3 text-sm text-brand"
+                    className="flex items-start gap-3 rounded-xl bg-brand-soft p-4 text-sm text-brand"
                 >
-                    {status}
+                    <MailCheck
+                        className="mt-0.5 size-5 shrink-0"
+                        aria-hidden="true"
+                    />
+                    <span>
+                        <strong className="block font-semibold">
+                            Confira sua caixa de entrada.
+                        </strong>
+                        {status}
+                    </span>
                 </p>
             )}
 
@@ -26,24 +36,32 @@ export default function ForgotPassword({ status }: { status?: string }) {
                 {({ processing, errors }) => (
                     <>
                         <div className="grid gap-2">
-                            <Label htmlFor="email">E-mail</Label>
+                            <Label htmlFor="email">E-mail da conta</Label>
                             <Input
                                 id="email"
                                 type="email"
                                 name="email"
                                 required
                                 autoComplete="email"
+                                inputMode="email"
                                 autoFocus
+                                className="h-11"
                                 placeholder="voce@empresa.com.br"
+                                aria-invalid={errors.email ? true : undefined}
                             />
                             <InputError message={errors.email} />
                         </div>
                         <Button
-                            className="w-full"
+                            size="lg"
+                            className="h-11 w-full text-base"
                             disabled={processing}
                             data-test="email-password-reset-link-button"
                         >
-                            {processing && <Spinner />}
+                            {processing ? (
+                                <Spinner />
+                            ) : (
+                                <Send aria-hidden="true" />
+                            )}
                             Enviar link de redefinição
                         </Button>
                     </>
@@ -59,7 +77,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
 }
 
 ForgotPassword.layout = {
-    title: 'Recuperar senha',
+    title: 'Recuperar acesso',
     description:
-        'Informe o e-mail da sua conta. Enviaremos um link para criar uma nova senha.',
+        'Informe o e-mail da sua conta. Enviaremos um link para você criar uma nova senha.',
 };

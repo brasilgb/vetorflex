@@ -58,11 +58,11 @@ export default function Privacy({
     contact: CommercialContact;
 }) {
     return (
-        <PublicShell company={contact.company}>
+        <PublicShell contact={contact}>
             <Head title="Política de privacidade" />
-            <article className="space-y-6">
+            <div className="space-y-6">
                 <header className="space-y-1">
-                    <h1 className="text-3xl font-semibold">
+                    <h1 className="text-3xl font-bold tracking-tight">
                         Política de privacidade
                     </h1>
                     <p className="text-sm text-muted-foreground">
@@ -71,7 +71,7 @@ export default function Privacy({
                 </header>
                 {SECTIONS.map(([title, paragraphs]) => (
                     <section key={title} className="space-y-2">
-                        <h2 className="text-lg font-medium">{title}</h2>
+                        <h2 className="text-lg font-semibold">{title}</h2>
                         <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
                             {paragraphs.map((text) => (
                                 <li key={text}>
@@ -82,7 +82,7 @@ export default function Privacy({
                     </section>
                 ))}
                 <section className="space-y-2">
-                    <h2 className="text-lg font-medium">Contato</h2>
+                    <h2 className="text-lg font-semibold">Contato</h2>
                     <p className="text-muted-foreground">
                         {contact.email ? (
                             <>
@@ -100,7 +100,7 @@ export default function Privacy({
                         )}
                     </p>
                 </section>
-            </article>
+            </div>
         </PublicShell>
     );
 }
