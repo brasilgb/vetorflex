@@ -14,8 +14,18 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        // Estrutural (todos os ambientes): catálogo oficial de aplicações e provedores, sem dados comerciais.
+        $this->call(PlatformModuleSeeder::class);
+
+        // Demonstração (contas com senha conhecida, empresas, vendas e documentos fictícios): somente local e testes.
+        // Cada seeder abaixo também recusa a execução fora desses ambientes, inclusive quando chamado com --class.
+        if (! app()->environment(['local', 'testing'])) {
+            $this->command?->warn('Dados de demonstração não são criados neste ambiente ('.app()->environment().').');
+
+            return;
+        }
+
         $this->call([
-            PlatformModuleSeeder::class,
             CustomerDemoSeeder::class,
             ProductDemoSeeder::class,
             PurchaseDemoSeeder::class,

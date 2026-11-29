@@ -170,11 +170,24 @@ export function cartPayload(cart: PosCart): Record<string, unknown> {
     };
 }
 
+/** Item de venda suspensa como o servidor o guarda (valores decimais chegam como texto ou número). */
+type StoredCartItem = {
+    product_variant_id?: number | null;
+    name?: string | null;
+    description?: string | null;
+    unit_code?: string | null;
+    allows_fraction?: boolean | null;
+    is_service?: boolean | null;
+    quantity?: string | number | null;
+    unit_price?: string | number | null;
+    discount?: string | number | null;
+};
+
 /** Carrinho devolvido pelo servidor ao recuperar uma venda suspensa. */
 export function cartFromSuspended(
     saleId: number,
     stored: {
-        items?: Record<string, unknown>[];
+        items?: StoredCartItem[];
         discount?: string | null;
         customer_party_id?: number | null;
         customer_name?: string | null;
@@ -183,8 +196,7 @@ export function cartFromSuspended(
     return {
         items: (stored.items ?? []).map((row) => ({
             key: uuid(),
-            product_variant_id:
-                (row.product_variant_id as number | null) ?? null,
+            product_variant_id: row.product_variant_id ?? null,
             name: String(row.name ?? row.description ?? 'Item'),
             unit_code: String(row.unit_code ?? 'UN'),
             allows_fraction: Boolean(row.allows_fraction),
@@ -197,7 +209,7 @@ export function cartFromSuspended(
                 row.unit_price !== null &&
                 row.unit_price !== undefined,
             discount:
-                row.discount && row.discount !== '0'
+                row.discount && String(row.discount) !== '0'
                     ? String(row.discount)
                     : '',
             available: null,

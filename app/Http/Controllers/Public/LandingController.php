@@ -75,7 +75,7 @@ class LandingController extends Controller
             'painel' => 'Painel do assinante com as aplicações contratadas e os números do dia',
             'mobile' => 'Painel do VetorFlex no celular',
             'vendas' => 'Vendas: pedidos, orçamentos e indicadores',
-            'pdv' => 'Frente de caixa (PDV) pronta para o balcão',
+            'pdv' => 'Frente de caixa (PDV) com uma venda em andamento',
             'estoque' => 'Estoque com saldos por depósito e alertas',
             'financeiro' => 'Financeiro com contas a pagar, a receber e fluxo de caixa',
         ];

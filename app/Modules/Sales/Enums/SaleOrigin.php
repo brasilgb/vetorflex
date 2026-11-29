@@ -3,15 +3,14 @@
 namespace App\Modules\Sales\Enums;
 
 /**
- * Origem do pedido. PDV, lojas virtuais e integrações usarão os mesmos serviços quando forem implementados.
+ * Origem do pedido. Somente origens que existem no produto (venda direta, orçamento e PDV); novas origens só
+ * entram aqui quando forem implementadas, para não aparecerem nos filtros como funções operacionais.
  */
 enum SaleOrigin: string
 {
     case Direct = 'direct';
     case Quote = 'quote';
     case PointOfSale = 'pos';
-    case Ecommerce = 'ecommerce';
-    case Integration = 'integration';
 
     public function label(): string
     {
@@ -19,8 +18,6 @@ enum SaleOrigin: string
             self::Direct => 'Venda direta',
             self::Quote => 'Orçamento',
             self::PointOfSale => 'PDV',
-            self::Ecommerce => 'Loja virtual',
-            self::Integration => 'Integração',
         };
     }
 

@@ -12,7 +12,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Conciliação manual: o usuário confere o extrato da instituição e marca as movimentações correspondentes.
  * A marcação guarda data e responsável; desfazê-la exige permissão e motivo, registrado em auditoria.
- * `external_reference` fica disponível para a futura importação de extratos.
+ * `external_reference` guarda o identificador da linha do extrato importado, quando houver.
  */
 class FinanceReconciliationService
 {

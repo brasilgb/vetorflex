@@ -20,7 +20,9 @@ class PurchaseObligations implements PurchaseObligationSource
             return null;
         }
 
-        $receipts = $order->receipts()->where('status', ReceiptStatus::Confirmed)->get();
+        // Em lote (obligationsBetween) os recebimentos confirmados e o total devolvido já vêm carregados: sem N+1.
+        $receipts = $order->relationLoaded('receipts') ? $order->receipts : $order->receipts()->where('status', ReceiptStatus::Confirmed)->get();
+        $returned = array_key_exists('returns_sum_total_value', $order->getAttributes()) ? ($order->getAttribute('returns_sum_total_value') ?? '0') : $order->returns()->sum('total_value');
 
         return new PurchaseObligation(
             companyId: $order->company_id,
@@ -31,7 +33,7 @@ class PurchaseObligations implements PurchaseObligationSource
             status: $order->status->value,
             amount: $order->total,
             receivedValue: PurchaseMath::money((string) $receipts->sum(fn (PurchaseReceipt $receipt): string => $receipt->total_cost)),
-            returnedValue: PurchaseMath::money((string) $order->returns()->sum('total_value')),
+            returnedValue: PurchaseMath::money((string) $returned),
             installments: array_values($order->paymentSchedules->map(fn (PurchasePaymentSchedule $schedule): array => [
                 'sequence' => $schedule->sequence,
                 'due_date' => $schedule->due_date->format('Y-m-d'),
@@ -50,7 +52,9 @@ class PurchaseObligations implements PurchaseObligationSource
     public function obligationsBetween(Company $company, string $from, string $until): array
     {
         return array_values(PurchaseOrder::query()->where('company_id', $company->id)->whereNotNull('confirmed_at')
-            ->whereBetween('order_date', [$from, $until])->with('supplier')->orderBy('order_date')->orderBy('id')->get()
+            ->whereBetween('order_date', [$from, $until])
+            ->with(['supplier', 'paymentSchedules', 'receipts' => fn ($query) => $query->where('status', ReceiptStatus::Confirmed)])
+            ->withSum('returns', 'total_value')->orderBy('order_date')->orderBy('id')->get()
             ->map(fn (PurchaseOrder $order): ?PurchaseObligation => $this->obligationFor($order))->filter()->all());
     }
 }

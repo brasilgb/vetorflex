@@ -466,6 +466,8 @@ export default function Welcome({
     const gallery = screenshots.filter(
         (shot) => shot.key !== 'painel' && shot.key !== 'mobile',
     );
+    // Sem aplicações à venda (ex.: primeiro dia de produção), nada de "comece grátis": as chamadas levam ao contato.
+    const isOpenForSignup = applications.length > 0;
     const signupHref = register({
         query: selected.length > 0 ? { apps: selected.join(',') } : {},
     });
@@ -499,8 +501,9 @@ export default function Welcome({
                                         className="size-4"
                                         aria-hidden="true"
                                     />
-                                    {trialDays} dias grátis · sem cartão de
-                                    crédito
+                                    {isOpenForSignup
+                                        ? `${trialDays} dias grátis · sem cartão de crédito`
+                                        : 'Em breve · fale com a nossa equipe'}
                                 </p>
                                 <h1
                                     id="titulo-hero"
@@ -524,8 +527,16 @@ export default function Welcome({
                                         asChild
                                         className="h-12 bg-teal-400 px-6 text-base text-slate-950 shadow-glow hover:bg-teal-300"
                                     >
-                                        <a href="#monte">
-                                            Monte seu VetorFlex
+                                        <a
+                                            href={
+                                                isOpenForSignup
+                                                    ? '#monte'
+                                                    : '#contato'
+                                            }
+                                        >
+                                            {isOpenForSignup
+                                                ? 'Monte seu VetorFlex'
+                                                : 'Fale com a nossa equipe'}
                                             <ArrowRight
                                                 className="size-4"
                                                 aria-hidden="true"
@@ -1228,23 +1239,26 @@ export default function Welcome({
                                     Monte o sistema da sua empresa hoje
                                 </h2>
                                 <p className="text-lg text-slate-300">
-                                    {trialDays} dias para experimentar, sem
-                                    cartão e sem cobrança automática.
+                                    {isOpenForSignup
+                                        ? `${trialDays} dias para experimentar, sem cartão e sem cobrança automática.`
+                                        : 'As aplicações estão sendo preparadas. Fale com a nossa equipe para conhecer o VetorFlex.'}
                                 </p>
                                 <div className="flex flex-col justify-center gap-3 sm:flex-row">
-                                    <Button
-                                        size="lg"
-                                        asChild
-                                        className="h-12 bg-teal-400 px-6 text-base text-slate-950 hover:bg-teal-300"
-                                    >
-                                        <Link href={signupHref}>
-                                            Começar grátis
-                                            <ArrowRight
-                                                className="size-4"
-                                                aria-hidden="true"
-                                            />
-                                        </Link>
-                                    </Button>
+                                    {isOpenForSignup && (
+                                        <Button
+                                            size="lg"
+                                            asChild
+                                            className="h-12 bg-teal-400 px-6 text-base text-slate-950 hover:bg-teal-300"
+                                        >
+                                            <Link href={signupHref}>
+                                                Começar grátis
+                                                <ArrowRight
+                                                    className="size-4"
+                                                    aria-hidden="true"
+                                                />
+                                            </Link>
+                                        </Button>
+                                    )}
                                     <Button
                                         size="lg"
                                         variant="outline"

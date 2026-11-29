@@ -8,7 +8,7 @@ use Illuminate\Foundation\Events\Dispatchable;
 
 /**
  * Baixa registrada ou estornada num título. Publicado somente após a confirmação da transação, para
- * integrações futuras (notificações, cobrança, PDV).
+ * os ouvintes que precisam reagir à baixa.
  */
 class TitleSettled implements ShouldDispatchAfterCommit
 {

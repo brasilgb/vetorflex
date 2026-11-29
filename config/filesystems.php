@@ -42,7 +42,9 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Arquivos privados (imagens, anexos, XML/PDF fiscais) são entregues só pelos controladores, com
+            // autorização por empresa. Sem a rota genérica /storage/{path} (URLs assinadas não são usadas).
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

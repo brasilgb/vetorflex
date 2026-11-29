@@ -22,7 +22,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Devolução comercial de mercadorias recebidas. A saída é valorizada pelo custo médio vigente, que não muda;
- * o valor histórico da aquisição é registrado à parte para a futura conciliação financeira.
+ * o valor histórico da aquisição é registrado à parte, para o ajuste das contas a pagar no Financeiro.
  */
 class PurchaseReturnService
 {

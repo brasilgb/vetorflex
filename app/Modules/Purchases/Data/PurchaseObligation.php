@@ -3,8 +3,8 @@
 namespace App\Modules\Purchases\Data;
 
 /**
- * Obrigação comercial de um pedido de compra, no formato que o futuro módulo Financeiro consumirá para gerar
- * contas a pagar (OMNICHANNEL-06). Não representa pagamento nem título financeiro.
+ * Obrigação comercial de um pedido de compra, consumida pelo Financeiro (quando habilitado) para gerar contas a
+ * pagar. Não representa pagamento nem título financeiro.
  */
 readonly class PurchaseObligation
 {
