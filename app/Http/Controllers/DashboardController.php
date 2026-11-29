@@ -5,14 +5,17 @@ namespace App\Http\Controllers;
 use App\Modules\Commercial\Models\Signup;
 use App\Modules\Commercial\Services\SignupService;
 use App\Modules\Commercial\Services\SubscriberOverview;
+use App\Modules\Core\Bi\BiPeriod;
+use App\Modules\Core\Bi\BiService;
 use App\Modules\Tenancy\Services\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Painel inicial. Conclui um cadastro pendente (recuperação segura se o provisionamento falhou), seleciona a empresa
+ * Painel inicial com a visão gerencial (BI) dos módulos que o usuário pode ver. Conclui um cadastro pendente (recuperação segura se o provisionamento falhou), seleciona a empresa
  * automaticamente quando o usuário só tem uma e mostra apenas as aplicações habilitadas. Sem empresa ativa, mostra a
  * tela de acesso (seleção de empresa, empresa suspensa, conta sem vínculo ou cadastro pendente).
  */
@@ -20,7 +23,7 @@ class DashboardController extends Controller
 {
     private const FIRST_ACCESS = 'vetorflex.first_access';
 
-    public function __invoke(Request $request, TenantContext $tenants, SignupService $signups, SubscriberOverview $overview): Response|RedirectResponse
+    public function __invoke(Request $request, TenantContext $tenants, SignupService $signups, SubscriberOverview $overview, BiService $bi): Response|RedirectResponse
     {
         $user = $request->user();
 
@@ -59,11 +62,31 @@ class DashboardController extends Controller
             ]);
         }
 
+        $period = $this->period($request, $active->timezone);
+        $context = $bi->context($request, $period);
+
         return Inertia::render('dashboard', [
-            'overview' => $overview->for($active),
+            'overview' => $overview->for($active, $tenants->permissions($request)),
+            'bi' => [
+                'period' => $period->toArray(),
+                'presets' => BiPeriod::PRESETS,
+                'sections' => $context === null ? [] : $bi->sections($context),
+            ],
             'pendingSignup' => $pendingSignup,
             'firstAccess' => (bool) $request->session()->get(self::FIRST_ACCESS, false),
             'isRootAdmin' => (bool) $user->is_root_admin,
         ]);
+    }
+
+    /** Período do painel: um dos atalhos ou datas personalizadas (`?period=custom&from=…&until=…`). */
+    public static function period(Request $request, string $timezone): BiPeriod
+    {
+        $validated = $request->validate([
+            'period' => ['nullable', 'string', Rule::in(array_keys(BiPeriod::PRESETS))],
+            'from' => ['nullable', 'required_if:period,custom', 'date_format:Y-m-d'],
+            'until' => ['nullable', 'required_if:period,custom', 'date_format:Y-m-d'],
+        ], ['from.required_if' => 'Informe a data inicial.', 'until.required_if' => 'Informe a data final.']);
+
+        return BiPeriod::resolve($validated['period'] ?? null, $validated['from'] ?? null, $validated['until'] ?? null, $timezone);
     }
 }

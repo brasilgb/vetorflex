@@ -6,6 +6,10 @@ import {
     UsersRound,
     Wrench,
 } from 'lucide-react';
+import AlertList from '@/components/bi/alert-list';
+import PeriodFilter from '@/components/bi/period-filter';
+import SectionSummary from '@/components/bi/section-summary';
+import type { BiPeriod, BiSection } from '@/components/bi/types';
 import ApplicationIcon from '@/components/commercial/application-icon';
 import SubscriptionNotice from '@/components/commercial/subscription-notice';
 import { Badge } from '@/components/ui/badge';
@@ -44,14 +48,26 @@ function greeting(): string {
 
 export default function Dashboard({
     overview,
+    bi,
     firstAccess = false,
 }: {
     overview: Overview;
+    bi: {
+        period: BiPeriod;
+        presets: Record<string, string>;
+        sections: BiSection[];
+    };
     firstAccess?: boolean;
 }) {
     const tenant = useTenant();
-    const isNew = overview.applications.every((app) =>
-        app.indicators.every((indicator) => indicator.value === 0),
+    const isNew =
+        bi.sections.every((section) => !section.has_data) &&
+        overview.applications.every((app) =>
+            app.indicators.every((indicator) => indicator.value === 0),
+        );
+    const alerts = bi.sections.flatMap((section) => section.alerts);
+    const titles = Object.fromEntries(
+        bi.sections.map((section) => [section.module, section.title]),
     );
 
     return (
@@ -130,6 +146,48 @@ export default function Dashboard({
                 )}
 
                 <SubscriptionNotice subscription={overview.subscription} />
+                {bi.sections.length > 0 && (
+                    <section
+                        aria-labelledby="titulo-indicadores"
+                        className="space-y-4"
+                    >
+                        <div className="flex flex-wrap items-end justify-between gap-2">
+                            <div>
+                                <h2
+                                    id="titulo-indicadores"
+                                    className="text-lg font-bold"
+                                >
+                                    Visão gerencial
+                                </h2>
+                                <p className="text-sm text-muted-foreground">
+                                    Indicadores das aplicações que você acessa.
+                                    Clique em um número para ver os registros.
+                                </p>
+                            </div>
+                        </div>
+                        <PeriodFilter
+                            url={dashboard.url()}
+                            period={bi.period}
+                            presets={bi.presets}
+                        />
+                        {alerts.length > 0 && (
+                            <div className="space-y-2">
+                                <h3 className="text-sm font-semibold">
+                                    Pontos de atenção ({alerts.length})
+                                </h3>
+                                <AlertList alerts={alerts} titles={titles} />
+                            </div>
+                        )}
+                        <div className="grid gap-4 xl:grid-cols-2">
+                            {bi.sections.map((section) => (
+                                <SectionSummary
+                                    key={section.module}
+                                    section={section}
+                                />
+                            ))}
+                        </div>
+                    </section>
+                )}
 
                 {overview.applications.length === 0 ? (
                     <div className="space-y-4 rounded-2xl border border-dashed bg-card p-10 text-center">
@@ -196,21 +254,23 @@ export default function Dashboard({
                                             </Badge>
                                         )}
                                     </div>
-                                    <dl className="mb-4 grid grid-cols-2 gap-2">
-                                        {app.indicators.map((indicator) => (
-                                            <div
-                                                key={indicator.label}
-                                                className="rounded-xl bg-muted p-3"
-                                            >
-                                                <dt className="text-xs text-muted-foreground">
-                                                    {indicator.label}
-                                                </dt>
-                                                <dd className="font-display text-xl font-bold tabular-nums">
-                                                    {indicator.value}
-                                                </dd>
-                                            </div>
-                                        ))}
-                                    </dl>
+                                    {app.indicators.length > 0 && (
+                                        <dl className="mb-4 grid grid-cols-2 gap-2">
+                                            {app.indicators.map((indicator) => (
+                                                <div
+                                                    key={indicator.label}
+                                                    className="rounded-xl bg-muted p-3"
+                                                >
+                                                    <dt className="text-xs text-muted-foreground">
+                                                        {indicator.label}
+                                                    </dt>
+                                                    <dd className="font-display text-xl font-bold tabular-nums">
+                                                        {indicator.value}
+                                                    </dd>
+                                                </div>
+                                            ))}
+                                        </dl>
+                                    )}
                                     <details
                                         className="group mb-4 rounded-xl border p-3 text-sm"
                                         open={app.indicators.every(

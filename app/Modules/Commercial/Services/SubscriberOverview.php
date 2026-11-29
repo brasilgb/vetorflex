@@ -2,6 +2,7 @@
 
 namespace App\Modules\Commercial\Services;
 
+use App\Modules\Core\Bi\BiRegistry;
 use App\Modules\ModuleManager\Models\PlatformModule;
 use App\Modules\Tenancy\Models\Company;
 use Carbon\CarbonImmutable;
@@ -26,10 +27,14 @@ class SubscriberOverview
         'fiscal' => ['/fiscal', ['Preencha os dados fiscais da empresa e confirme-os com seu contador.', 'Envie o certificado digital e emita em homologação antes da produção.'], true],
     ];
 
-    public function __construct(private TrialService $trials) {}
+    public function __construct(private TrialService $trials, private BiRegistry $bi) {}
 
-    /** @return array<string, mixed> */
-    public function for(Company $company): array
+    /**
+     * @param  list<string>|null  $permissions  Permissões efetivas do usuário: os números de um módulo só aparecem
+     *                                          para quem pode ver os indicadores dele. Nulo mostra todos.
+     * @return array<string, mixed>
+     */
+    public function for(Company $company, ?array $permissions = null): array
     {
         $modules = PlatformModule::query()->whereHas('companyModules', fn ($query) => $query->where('company_id', $company->id)->whereNull('deactivated_at'))->orderBy('sort_order')->get();
         $monthStart = CarbonImmutable::now($company->timezone)->startOfMonth()->utc();
@@ -45,9 +50,17 @@ class SubscriberOverview
                 'href' => self::GUIDES[$module->identifier][0] ?? null,
                 'steps' => self::GUIDES[$module->identifier][1] ?? [],
                 'needs_setup' => self::GUIDES[$module->identifier][2] ?? false,
-                'indicators' => $this->indicators($company, $module->identifier, $monthStart),
+                'indicators' => $this->canSee($module->identifier, $permissions) ? $this->indicators($company, $module->identifier, $monthStart) : [],
             ])->all()),
         ];
+    }
+
+    /** @param  list<string>|null  $permissions */
+    private function canSee(string $module, ?array $permissions): bool
+    {
+        $provider = $this->bi->get($module);
+
+        return $permissions === null || ($provider !== null && in_array($provider->permission(), $permissions, true));
     }
 
     /** @return list<array{label: string, value: int|string}> */
