@@ -53,7 +53,8 @@ Atalho usado abaixo:
 
 ```bash
 cd /opt/infra-abrasil/gateway/vetorflex
-alias vf='docker compose -f compose.production.yaml -f compose.infra-abrasil.yaml --env-file .env.production'
+# O .env da infra vem primeiro: fornece ABRASIL_MAIL_* (SMTP institucional) para o override.
+alias vf='docker compose -f compose.production.yaml -f compose.infra-abrasil.yaml --env-file /opt/infra-abrasil/.env --env-file .env.production'
 ```
 
 ## 2. Recursos necessários
@@ -79,12 +80,12 @@ Medidos na validação local da OMNICHANNEL-13 (ver `OMNICHANNEL-13.md`, seção
 Sem eles a implantação não começa:
 
 1. **Autorização expressa** para implantar e para o merge definitivo em `main` da versão aprovada.
-2. **Domínio** do VetorFlex (por exemplo `vetorflex.com.br`, que hoje não tem DNS) e registros `A` para
-   `2.25.235.159` no apex e no `www`.
-3. **E-mail transacional:** decidir entre a conta institucional (`contato@abrasilsistemas.com.br`, já usada pelas
-   demais aplicações) e uma conta própria (por exemplo `nao-responda@<domínio>`). Em qualquer caso, SPF, DKIM e
-   DMARC do domínio remetente (situação atual em `PRODUCTION-CHECKLIST.md`, seção 6).
-4. **Contato comercial:** `COMMERCIAL_CONTACT_EMAIL` e, se houver, `COMMERCIAL_CONTACT_WHATSAPP`.
+2. ~~Domínio~~ **resolvido:** `vetorflex.com.br` e `www.vetorflex.com.br` com A `2.25.235.159` (29/11/2026).
+3. ~~E-mail transacional~~ **decidido:** conta institucional `contato@abrasilsistemas.com.br`, a mesma de todas as
+   aplicações. As credenciais vêm do `.env` da infra (`ABRASIL_MAIL_*`) pelo override; nada a preencher no
+   `.env.production`. SPF e DKIM ok; DMARC em `p=none` (`PRODUCTION-CHECKLIST.md`, seção 6).
+4. **Contato comercial:** `COMMERCIAL_CONTACT_EMAIL=contato@abrasilsistemas.com.br` (já no modelo) e, se houver,
+   `COMMERCIAL_CONTACT_WHATSAPP`.
 5. **Cofre** para a `APP_KEY` e o `.env.production` (fora da VPS).
 6. **Dados do primeiro RootAdmin** (nome e e-mail; a senha é digitada por ele na criação).
 7. **Configuração comercial**: preços e quais aplicações abrir para venda. Nada é definido sem autorização.
@@ -109,8 +110,8 @@ docker run --rm vetorflex-app:$VETORFLEX_TAG php artisan key:generate --show   #
 openssl rand -base64 33                                                          # senha do banco (DB_PASSWORD)
 ```
 
-Preencha: `APP_KEY`, `APP_URL=https://<domínio>`, `DB_PASSWORD`, `MAIL_*`, `COMMERCIAL_CONTACT_*` e
-`VETORFLEX_TAG`. `DB_HOST` e `REDIS_HOST` são definidos pelo override. Não reutilize senhas de outros sistemas.
+Preencha: `APP_KEY`, `APP_URL=https://vetorflex.com.br`, `DB_PASSWORD`, `COMMERCIAL_CONTACT_WHATSAPP` (se houver) e
+`VETORFLEX_TAG`. `DB_HOST`, `REDIS_HOST` e `MAIL_*` (SMTP institucional) são definidos pelo override. Não reutilize senhas de outros sistemas.
 
 ### 4.3 Banco dedicado no MySQL compartilhado
 
@@ -150,7 +151,7 @@ vf exec app php artisan vetorflex:production-check
 ### 4.6 Nginx e certificado
 
 1. Copie os blocos de `docker/infra-abrasil/nginx-vetorflex.conf.example` para `nginx/conf.d/apps.conf` da infra,
-   trocando `__VETORFLEX_DOMAIN__`. Ative primeiro só o bloco HTTP (porta 80).
+   trocando `__VETORFLEX_DOMAIN__` por `vetorflex.com.br`. Ative primeiro só o bloco HTTP (porta 80).
 2. `docker compose exec nginx nginx -t && docker compose exec nginx nginx -s reload` (na raiz da infra).
 3. Emita o certificado pelo Certbot da infra (webroot `/var/www/certbot`), como nas demais aplicações.
 4. Ative os blocos HTTPS, `nginx -t` e `reload`.

@@ -116,7 +116,7 @@ Só com autorização e depois de comparar o backup em ambiente isolado (seção
 
 ```bash
 cd /opt/infra-abrasil/gateway/vetorflex
-alias vf='docker compose -f compose.production.yaml -f compose.infra-abrasil.yaml --env-file .env.production'
+alias vf='docker compose -f compose.production.yaml -f compose.infra-abrasil.yaml --env-file /opt/infra-abrasil/.env --env-file .env.production'
 docker/infra-abrasil/backup-vetorflex.sh /opt/infra-abrasil/backups/vetorflex/antes-da-restauracao-$(date +%Y%m%d-%H%M)
 vf stop app worker scheduler web
 docker/infra-abrasil/restore-vetorflex.sh <backup> infra-abrasil-mysql-1 vetorflex vetorflex_vetorflex-storage

@@ -2,7 +2,8 @@
 #
 # Use sempre junto com compose.production.yaml:
 #
-#   docker compose -f compose.production.yaml -f compose.infra-abrasil.yaml --env-file .env.production <comando>
+#   docker compose -f compose.production.yaml -f compose.infra-abrasil.yaml \
+#       --env-file /opt/infra-abrasil/.env --env-file .env.production <comando>
 #
 # O que muda em relação à pilha isolada:
 #   - app, worker e scheduler entram também na rede `infra-abrasil-network` para usar o MySQL 8.4 compartilhado
@@ -20,6 +21,16 @@ services:
         environment: &infra-env
             DB_HOST: mysql
             REDIS_HOST: vetorflex-redis
+            # SMTP institucional único (contato@abrasilsistemas.com.br), o mesmo da âncora x-abrasil-mail da infra.
+            # Os valores vêm do .env da infra-abrasil (ABRASIL_MAIL_*), passado como primeiro --env-file: a senha
+            # fica num só lugar e não é copiada para o .env.production.
+            MAIL_MAILER: smtp
+            MAIL_SCHEME: smtps
+            MAIL_HOST: ${ABRASIL_MAIL_HOST:-smtp.hostinger.com}
+            MAIL_PORT: ${ABRASIL_MAIL_PORT:-465}
+            MAIL_USERNAME: ${ABRASIL_MAIL_USERNAME:-contato@abrasilsistemas.com.br}
+            MAIL_PASSWORD: ${ABRASIL_MAIL_PASSWORD:?use --env-file /opt/infra-abrasil/.env antes do .env.production}
+            MAIL_FROM_ADDRESS: ${ABRASIL_MAIL_FROM_ADDRESS:-contato@abrasilsistemas.com.br}
         networks: &infra-networks [vetorflex, infra-abrasil]
 
     worker:
