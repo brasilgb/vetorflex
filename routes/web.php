@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Bi\BiController;
 use App\Http\Controllers\Company\CompanyMemberController;
 use App\Http\Controllers\Customers\CustomerController;
 use App\Http\Controllers\DashboardController;
@@ -63,6 +64,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     require __DIR__.'/fiscal.php';
 
     Route::middleware('tenant')->group(function (): void {
+        Route::get('bi/{module}', [BiController::class, 'show'])->where('module', '[a-z_]+')->name('bi.show');
+        Route::post('bi/refresh', [BiController::class, 'refresh'])->middleware('throttle:20,1')->name('bi.refresh');
         Route::get('assinatura', SubscriptionController::class)->name('subscription.show');
         Route::get('company/members', [CompanyMemberController::class, 'index'])->name('company.members.index');
         Route::post('company/members', [CompanyMemberController::class, 'store'])->name('company.members.store');

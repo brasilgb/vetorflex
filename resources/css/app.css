@@ -407,3 +407,52 @@
         scroll-behavior: auto !important;
     }
 }
+
+/*
+ * Gráficos do BI (VETORFLEX-BI-01). Série principal na cor do módulo; segunda série em um tom validado contra ela
+ * (scripts/validate_palette.js do guia de visualização: faixa de luminosidade, croma e separação para daltonismo).
+ * No modo escuro os tons são escolhidos para a superfície escura, não apenas invertidos. O período anterior é uma
+ * referência neutra (contorno tracejado), sempre acompanhada de legenda, dica e tabela de dados.
+ */
+.bi-chart {
+    --series-1: var(--module);
+    --series-2: #f47230;
+    --series-reference: var(--muted-foreground);
+}
+.bi-chart[data-module='fiscal'] {
+    --series-1: #64748b;
+}
+.bi-chart[data-module='inventory'] {
+    --series-2: #257de0;
+}
+.dark .bi-chart {
+    --series-2: #e76624;
+}
+.dark .bi-chart[data-module='customers'] {
+    --series-1: #8b5cf6;
+}
+.dark .bi-chart[data-module='products'] {
+    --series-1: #3b82f6;
+}
+.dark .bi-chart[data-module='inventory'] {
+    --series-1: #d97706;
+    --series-2: #338ced;
+}
+.dark .bi-chart[data-module='purchases'] {
+    --series-1: #ea580c;
+}
+.dark .bi-chart[data-module='sales'] {
+    --series-1: #10b981;
+}
+.dark .bi-chart[data-module='pos'] {
+    --series-1: #f43f5e;
+}
+.dark .bi-chart[data-module='finance'] {
+    --series-1: #818cf8;
+}
+.dark .bi-chart[data-module='payments'] {
+    --series-1: #0891b2;
+}
+.dark .bi-chart[data-module='fiscal'] {
+    --series-1: #64748b;
+}

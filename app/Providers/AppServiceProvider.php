@@ -4,15 +4,24 @@ namespace App\Providers;
 
 use App\Models\User;
 use App\Modules\Commercial\Listeners\ProvisionVerifiedSignup;
+use App\Modules\Core\Bi\BiRegistry;
+use App\Modules\Customers\Bi\CustomersBiProvider;
+use App\Modules\Finance\Bi\FinanceBiProvider;
 use App\Modules\Finance\Listeners\SyncPaymentOperations;
 use App\Modules\Finance\Listeners\SyncPosOperations;
 use App\Modules\Finance\Listeners\SyncPurchaseObligations;
 use App\Modules\Finance\Listeners\SyncSaleReceivables;
+use App\Modules\Fiscal\Bi\FiscalBiProvider;
+use App\Modules\Inventory\Bi\InventoryBiProvider;
+use App\Modules\Payments\Bi\PaymentsBiProvider;
 use App\Modules\Payments\Events\PaymentReceived;
 use App\Modules\Payments\Events\PaymentRefundConfirmed;
+use App\Modules\Pos\Bi\PosBiProvider;
 use App\Modules\Pos\Events\PosCashMovementRecorded;
 use App\Modules\Pos\Events\PosRefundIssued;
 use App\Modules\Pos\Events\PosSaleCompleted;
+use App\Modules\Products\Bi\ProductsBiProvider;
+use App\Modules\Purchases\Bi\PurchasesBiProvider;
 use App\Modules\Purchases\Contracts\PurchaseObligationSource;
 use App\Modules\Purchases\Events\PurchaseBalanceClosed;
 use App\Modules\Purchases\Events\PurchaseCancelled;
@@ -20,6 +29,7 @@ use App\Modules\Purchases\Events\PurchaseConfirmed;
 use App\Modules\Purchases\Events\PurchaseReceiptReversed;
 use App\Modules\Purchases\Events\PurchaseReturnRegistered;
 use App\Modules\Purchases\Services\PurchaseObligations;
+use App\Modules\Sales\Bi\SalesBiProvider;
 use App\Modules\Sales\Contracts\SaleReceivableSource;
 use App\Modules\Sales\Events\SaleBalanceClosed;
 use App\Modules\Sales\Events\SaleCancelled;
@@ -50,6 +60,20 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // Indicadores de BI: cada módulo registra o próprio provider; o painel só exibe os módulos habilitados.
+        $this->app->tag([
+            CustomersBiProvider::class,
+            ProductsBiProvider::class,
+            InventoryBiProvider::class,
+            PurchasesBiProvider::class,
+            SalesBiProvider::class,
+            PosBiProvider::class,
+            FinanceBiProvider::class,
+            FiscalBiProvider::class,
+            PaymentsBiProvider::class,
+        ], 'bi.providers');
+        $this->app->singleton(BiRegistry::class, fn ($app): BiRegistry => new BiRegistry($app->tagged('bi.providers')));
+
         $this->app->bind(PurchaseObligationSource::class, PurchaseObligations::class);
         $this->app->bind(SaleReceivableSource::class, SaleReceivables::class);
     }

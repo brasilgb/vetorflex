@@ -1,5 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
+    BarChart3,
     Blocks,
     FileText,
     KeyRound,
@@ -111,8 +112,34 @@ import type { Auth, NavItem } from '@/types';
 export function AppSidebar() {
     const tenant = useTenant();
     const { auth } = usePage<{ auth: Auth }>().props;
+    // Mesma permissão que cada provider de BI exige no servidor (app/Modules/*/Bi).
+    const biItems = (
+        [
+            ['customers', 'Clientes', 'customers.view'],
+            ['products', 'Produtos', 'products.view'],
+            ['inventory', 'Estoque', 'inventory.view'],
+            ['purchases', 'Compras', 'purchases.view'],
+            ['sales', 'Vendas', 'sales.view_indicators'],
+            ['pos', 'PDV', 'pos.view_reports'],
+            ['finance', 'Financeiro', 'finance.view_dashboard'],
+            ['fiscal', 'Fiscal', 'fiscal.view'],
+            ['payments', 'Pagamentos', 'payments.view'],
+        ] as const
+    )
+        .filter(([, , permission]) => tenant.can(permission))
+        .map(([module, title]) => ({ title, href: `/bi/${module}` }));
     const mainNavItems: NavItem[] = [
         { title: 'Painel', href: dashboard(), icon: LayoutGrid },
+        ...(biItems.length > 0
+            ? [
+                  {
+                      title: 'Indicadores',
+                      href: biItems[0].href,
+                      icon: BarChart3,
+                      items: biItems,
+                  },
+              ]
+            : []),
         ...(tenant.hasModule('customers')
             ? [{ title: 'Clientes', href: '/customers', icon: UsersRound }]
             : []),
