@@ -31,8 +31,14 @@ jobs:
         with:
           node-version: '22'
 
+      # Os testes usam SQLite em memória (phpunit.xml): a preparação não roda migrations contra um MySQL inexistente.
       - name: Setup Application
-        run: composer setup
+        run: |
+          composer install --no-interaction --no-progress --prefer-dist
+          cp .env.example .env
+          php artisan key:generate --no-interaction
+          npm ci --no-audit --no-fund
+          npm run build
 
       - name: Run CI Checks
         run: composer ci:check
