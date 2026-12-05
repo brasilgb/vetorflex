@@ -2,6 +2,7 @@
 
 namespace App\Modules\Fiscal\Models;
 
+use App\Models\User;
 use App\Modules\Fiscal\Enums\DocumentType;
 use App\Modules\Tenancy\Models\Company;
 use Carbon\CarbonImmutable;
@@ -38,13 +39,23 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property array<string, string>|null $series
  * @property array{service_code?: string|null, iss_rate?: string|null, taxation_type?: string|null, city_code?: string|null, issue_type?: string|null}|null $nfse
  * @property array{unit?: string|null, tax_unit?: string|null, origin?: string|null, icms_situation?: string|null, pis_situation?: string|null, cofins_situation?: string|null, cfop?: string|null}|null $product_defaults
+ * @property array{mode?: string|null, cst?: string|null, classification?: string|null, nfse_cst?: string|null, nfse_classification?: string|null, nfse_operation_indicator?: string|null}|null $ibs_cbs
+ * @property array{sefaz_accreditation?: bool, city_accreditation?: bool}|null $readiness
  * @property string|null $nfce_csc
  * @property string|null $nfce_csc_id
  * @property CarbonImmutable|null $tax_settings_confirmed_at
  * @property string|null $tax_settings_confirmed_by
  * @property CarbonImmutable|null $production_released_at
  * @property string|null $production_released_by
+ * @property list<string>|null $allowed_types Tipos liberados pela plataforma para a empresa (nulo: todos os da plataforma).
+ * @property list<string>|null $released_types Tipos liberados para produção após a homologação.
+ * @property CarbonImmutable|null $issuance_blocked_at
+ * @property string|null $issuance_block_reason
+ * @property int|null $responsible_user_id
+ * @property CarbonImmutable|null $identity_verified_at
+ * @property string|null $identity_verified_by
  * @property-read Company|null $company
+ * @property-read User|null $responsible
  */
 class FiscalSetting extends Model
 {
@@ -58,8 +69,14 @@ class FiscalSetting extends Model
         'company_id', 'legal_name', 'trade_name', 'cnpj', 'state_registration', 'municipal_registration', 'email', 'phone', 'address', 'city_code',
         'tax_regime', 'provider', 'environment', 'enabled_types', 'provider_company_id', 'provider_credentials', 'provider_environment',
         'registration_status', 'registration_error', 'registered_at', 'certificate_subject', 'certificate_expires_at', 'series', 'nfse',
-        'product_defaults', 'nfce_csc', 'nfce_csc_id', 'tax_settings_confirmed_at', 'tax_settings_confirmed_by', 'production_released_at', 'production_released_by',
+        'product_defaults', 'ibs_cbs', 'readiness', 'nfce_csc', 'nfce_csc_id', 'tax_settings_confirmed_at', 'tax_settings_confirmed_by', 'production_released_at',
+        'production_released_by',
     ];
+
+    /** Tratamento do IBS/CBS definido com o contador: enviar os campos ou não exigido para a operação no momento. */
+    public const IBS_CBS_SEND = 'send';
+
+    public const IBS_CBS_NOT_REQUIRED = 'not_required';
 
     protected $hidden = ['provider_credentials', 'nfce_csc'];
 
@@ -72,11 +89,17 @@ class FiscalSetting extends Model
             'series' => 'array',
             'nfse' => 'array',
             'product_defaults' => 'array',
+            'ibs_cbs' => 'array',
+            'readiness' => 'array',
+            'allowed_types' => 'array',
+            'released_types' => 'array',
             'nfce_csc' => 'encrypted',
             'registered_at' => 'datetime',
             'certificate_expires_at' => 'datetime',
             'tax_settings_confirmed_at' => 'datetime',
             'production_released_at' => 'datetime',
+            'issuance_blocked_at' => 'datetime',
+            'identity_verified_at' => 'datetime',
         ];
     }
 
@@ -84,6 +107,12 @@ class FiscalSetting extends Model
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function responsible(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'responsible_user_id');
     }
 
     public function apiKey(): ?string
@@ -111,6 +140,35 @@ class FiscalSetting extends Model
     public function enables(DocumentType $type): bool
     {
         return in_array($type->value, $this->enabled_types ?? [], true);
+    }
+
+    /** Liberado pela plataforma para esta empresa (RootAdmin). */
+    public function allowsType(DocumentType $type): bool
+    {
+        return $this->allowed_types === null || in_array($type->value, $this->allowed_types, true);
+    }
+
+    /** Produção liberada para o tipo, depois da homologação acompanhada. */
+    public function isReleasedFor(DocumentType $type): bool
+    {
+        return $this->production_released_at !== null && in_array($type->value, $this->released_types ?? [], true);
+    }
+
+    public function isBlocked(): bool
+    {
+        return $this->issuance_blocked_at !== null;
+    }
+
+    public function ibsCbsMode(): ?string
+    {
+        $mode = $this->ibs_cbs['mode'] ?? null;
+
+        return in_array($mode, [self::IBS_CBS_SEND, self::IBS_CBS_NOT_REQUIRED], true) ? $mode : null;
+    }
+
+    public function isRegimeNormal(): bool
+    {
+        return $this->tax_regime === 'regimeNormal';
     }
 
     public function seriesFor(DocumentType $type): string

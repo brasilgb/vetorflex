@@ -10,8 +10,10 @@ use App\Modules\Fiscal\Enums\FiscalOrigin;
 use App\Modules\Fiscal\Enums\FiscalPermission;
 use App\Modules\Fiscal\Enums\FiscalStatus;
 use App\Modules\Fiscal\Models\FiscalDocument;
+use App\Modules\Fiscal\Models\FiscalDocumentCorrection;
 use App\Modules\Fiscal\Models\FiscalDocumentEvent;
 use App\Modules\Fiscal\Providers\FiscalProviderRegistry;
+use App\Modules\Fiscal\Services\FiscalCorrectionService;
 use App\Modules\Fiscal\Services\FiscalDocumentService;
 use App\Modules\Fiscal\Services\FiscalFiles;
 use App\Modules\Fiscal\Services\FiscalModule;
@@ -86,22 +88,26 @@ class FiscalDocumentController extends FiscalController
         return to_route('fiscal.documents.show', $document);
     }
 
-    public function show(Request $request, FiscalDocument $document, FiscalProviderRegistry $providers): Response
+    public function show(Request $request, FiscalDocument $document, FiscalProviderRegistry $providers, FiscalCorrectionService $corrections): Response
     {
         $capabilities = $document->provider === null ? null : $providers->get($document->provider)->capabilities();
         $pending = $document->status->isPending();
+        $registeredCorrections = $document->corrections()->where('status', FiscalDocumentCorrection::REGISTERED)->count();
+        $openCorrection = $document->corrections()->whereIn('status', [FiscalDocumentCorrection::PENDING, FiscalDocumentCorrection::UNCONFIRMED])->exists();
 
         return Inertia::render('fiscal/documents/show', [
             'document' => $this->presenter->detail($document),
             'events' => FiscalDocumentEvent::query()->where('fiscal_document_id', $document->id)->latest('id')->limit(100)->get()->map(fn (FiscalDocumentEvent $event): array => $this->presenter->event($event))->values()->all(),
             'preview' => $document->status->isEditable() || $document->status === FiscalStatus::CommunicationFailure ? $this->documents->preview($document) : null,
+            'corrections' => $document->type === DocumentType::Nfe ? $corrections->history($document) : [],
             'abilities' => [
                 'edit' => $document->status->isEditable() && $this->can($request, FiscalPermission::Edit),
                 'delete' => $document->status === FiscalStatus::Draft && $document->submitted_at === null && $this->can($request, FiscalPermission::Edit),
                 'issue' => ($document->status->isEditable() || $document->status === FiscalStatus::CommunicationFailure) && $this->can($request, FiscalPermission::Issue),
                 'refresh' => $document->submitted_at !== null && $capabilities?->query === true && ($pending || $this->can($request, FiscalPermission::Reprocess)),
                 'cancel' => $document->status === FiscalStatus::Authorized && $capabilities?->cancel === true && $this->can($request, FiscalPermission::Cancel),
-                'correct' => $document->type === DocumentType::Nfe && $document->status === FiscalStatus::Authorized && $document->correction_count < 20 && $capabilities?->correctionLetter === true && $this->can($request, FiscalPermission::Issue),
+                'correct' => $document->type === DocumentType::Nfe && $document->status === FiscalStatus::Authorized && $registeredCorrections < FiscalCorrectionService::MAX_PER_DOCUMENT && ! $openCorrection && $capabilities?->correctionLetter === true && $this->can($request, FiscalPermission::Issue),
+                'check_correction' => $openCorrection && $this->can($request, FiscalPermission::Issue),
                 'download' => $document->hasFiles() && $this->can($request, FiscalPermission::Download),
                 'xml' => $capabilities?->xml === true,
                 'pdf' => $capabilities?->pdf === true,
@@ -171,13 +177,37 @@ class FiscalDocumentController extends FiscalController
         return back();
     }
 
-    public function correct(Request $request, FiscalDocument $document): RedirectResponse
+    public function correct(Request $request, FiscalDocument $document, FiscalCorrectionService $corrections): RedirectResponse
     {
         $validated = $request->validate(['letter' => ['required', 'string', 'min:15', 'max:1000']], ['letter.required' => 'Escreva a carta de correção.', 'letter.min' => 'A carta de correção deve ter ao menos 15 caracteres.', 'letter.max' => 'A carta de correção aceita até 1.000 caracteres.']);
-        $document = $this->documents->correct($document, $request->user(), $validated['letter']);
-        $this->toast("Carta de correção nº {$document->correction_count} enviada. Ela substitui as anteriores.");
+        $correction = $corrections->request($document, $request->user(), $validated['letter']);
+        $this->toast($correction->status === FiscalDocumentCorrection::REGISTERED
+            ? "Carta de correção nº {$correction->sequence} registrada na SEFAZ (protocolo {$correction->protocol}). Ela substitui as anteriores."
+            : 'Carta de correção enviada. Ela só vale depois do registro na SEFAZ, conferido automaticamente.');
 
         return back();
+    }
+
+    /** Confere no provedor as cartas aguardando confirmação. */
+    public function checkCorrections(Request $request, FiscalDocument $document, FiscalCorrectionService $corrections): RedirectResponse
+    {
+        $result = $corrections->confirm($document, $request->user());
+        $this->toast(match (true) {
+            $result['registered'] > 0 => 'Carta de correção registrada na SEFAZ.',
+            $result['closed'] > 0 => 'A carta de correção não foi registrada. Confira o histórico.',
+            default => 'Ainda sem registro da SEFAZ. A conferência continua automaticamente.',
+        }, $result['closed'] > 0 ? 'error' : 'success');
+
+        return back();
+    }
+
+    public function correctionFile(Request $request, FiscalDocument $document, FiscalDocumentCorrection $correction, string $format, FiscalFiles $files, AuditService $audit): HttpResponse
+    {
+        abort_unless($correction->fiscal_document_id === $document->id && in_array($format, ['xml', 'pdf'], true), 404);
+        $file = $files->readEvidence($correction, $format);
+        $audit->record('fiscal.correction_file_downloaded', $this->company($request), $request->user(), $document, ['format' => $format, 'correction' => $correction->id]);
+
+        return $this->file($file);
     }
 
     public function download(Request $request, FiscalDocument $document, string $format, FiscalFiles $files, AuditService $audit): HttpResponse
@@ -186,6 +216,12 @@ class FiscalDocumentController extends FiscalController
         $file = $files->read($document, $format);
         $audit->record('fiscal.file_downloaded', $this->company($request), $request->user(), $document, ['format' => $format, 'local_number' => $document->local_number]);
 
+        return $this->file($file);
+    }
+
+    /** @param array{contents: string, filename: string, mime: string} $file */
+    private function file(array $file): HttpResponse
+    {
         return response($file['contents'], 200, [
             'Content-Type' => $file['mime'],
             'Content-Disposition' => 'attachment; filename="'.$file['filename'].'"',
@@ -278,6 +314,8 @@ class FiscalDocumentController extends FiscalController
             'items.*.cofins_situation' => ['nullable', 'digits:2'],
             'items.*.service_code' => ['nullable', 'regex:/^\d{1,2}\.?\d{2}$/'],
             'items.*.tax_unit' => ['nullable', 'string', 'max:6'],
+            'items.*.ibs_cbs_cst' => ['nullable', 'digits:3'],
+            'items.*.ibs_cbs_classification' => ['nullable', 'digits:6'],
             'description' => ['nullable', 'string', 'max:2000'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'payment_method' => ['nullable', Rule::enum(PaymentMethod::class)],
@@ -296,6 +334,8 @@ class FiscalDocumentController extends FiscalController
             'items.required' => 'Adicione ao menos um item.',
             'items.*.description.required' => 'Descreva o item.',
             'items.*.ncm.digits' => 'O NCM tem 8 dígitos.',
+            'items.*.ibs_cbs_cst.digits' => 'O CST do IBS/CBS tem 3 dígitos.',
+            'items.*.ibs_cbs_classification.digits' => 'A classificação tributária do IBS/CBS (cClassTrib) tem 6 dígitos.',
             'items.*.cest.digits' => 'O CEST tem 7 dígitos.',
             'items.*.cfop.regex' => 'CFOP de saída: 4 dígitos iniciados por 5, 6 ou 7.',
             'items.*.gtin.regex' => 'GTIN com 8, 12, 13 ou 14 dígitos.',

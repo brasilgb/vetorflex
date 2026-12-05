@@ -43,16 +43,20 @@ class FiscalWebhookService
         }
 
         $remote = $parsed['document'];
-        $document = $remote->reference === null && $parsed['integration_id'] === null ? null : FiscalDocument::query()->where('provider', $provider)
-            ->where(fn ($query) => $query->when($remote->reference !== null, fn ($inner) => $inner->orWhere('provider_reference', $remote->reference))
-                ->when($parsed['integration_id'] !== null, fn ($inner) => $inner->orWhere('integration_id', $parsed['integration_id'])))
-            ->first();
+        // Identificador de integração primeiro (gerado pelo VetorFlex); a referência do provedor precisa coincidir.
+        $document = match (true) {
+            $parsed['integration_id'] !== null => FiscalDocument::query()->where('provider', $provider)->where('integration_id', $parsed['integration_id'])->first(),
+            $remote->reference !== null => FiscalDocument::query()->where('provider', $provider)->where('provider_reference', $remote->reference)->first(),
+            default => null,
+        };
         $status = self::RECEIVED;
         $error = null;
         $documentId = null;
 
         if ($document === null) {
             [$status, $error] = [self::IGNORED, 'Documento não encontrado.'];
+        } elseif ($remote->reference !== null && $document->provider_reference !== null && $remote->reference !== $document->provider_reference) {
+            [$status, $error] = [self::IGNORED, 'Referência do provedor diferente da registrada no documento.'];
         } elseif ($remote->issuerTaxNumber !== null && $remote->issuerTaxNumber !== FiscalSetting::query()->where('company_id', $document->company_id)->value('cnpj')) {
             [$status, $error] = [self::IGNORED, 'CNPJ do emitente diferente do cadastro da empresa.'];
         } else {

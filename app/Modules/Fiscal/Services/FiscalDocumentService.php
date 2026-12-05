@@ -24,7 +24,6 @@ use App\Modules\Tenancy\Models\Company;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -41,7 +40,7 @@ use Illuminate\Validation\ValidationException;
  */
 class FiscalDocumentService
 {
-    private const ITEM_FIELDS = ['product_variant_id', 'code', 'description', 'quantity', 'unit', 'unit_price', 'discount', 'gtin', 'is_service', 'ncm', 'cest', 'cfop', 'origin', 'icms_situation', 'pis_situation', 'cofins_situation', 'service_code', 'tax_unit'];
+    private const ITEM_FIELDS = ['product_variant_id', 'code', 'description', 'quantity', 'unit', 'unit_price', 'discount', 'gtin', 'is_service', 'ncm', 'cest', 'cfop', 'origin', 'icms_situation', 'pis_situation', 'cofins_situation', 'service_code', 'tax_unit', 'ibs_cbs_cst', 'ibs_cbs_classification'];
 
     public function __construct(
         private FiscalModule $module,
@@ -362,63 +361,6 @@ class FiscalDocumentService
     }
 
     /**
-     * Carta de correção de uma NF-e autorizada. A SEFAZ considera só a mais recente, que substitui as anteriores (até
-     * 20 por nota): o texto deve reunir todas as correções. Não corrige valores, impostos, dados cadastrais que mudem
-     * o remetente ou o destinatário, nem a data de emissão (art. 7º, § 1º-A, do Convênio SINIEF s/nº de 1970).
-     */
-    public function correct(FiscalDocument $document, User $user, string $letter): FiscalDocument
-    {
-        $letter = trim((string) preg_replace('/\s+/u', ' ', $letter));
-
-        if (mb_strlen($letter) < 15 || mb_strlen($letter) > 1000) {
-            throw ValidationException::withMessages(['letter' => 'A carta de correção deve ter entre 15 e 1.000 caracteres.']);
-        }
-
-        $provider = $this->providerFor($document);
-
-        if (! $provider->capabilities()->correctionLetter) {
-            throw ValidationException::withMessages(['letter' => "{$provider->name()} não permite carta de correção pela integração."]);
-        }
-
-        // Uma carta por vez para a mesma nota: duas cartas simultâneas não disputam a sequência na SEFAZ. A chamada ao
-        // provedor fica fora da transação, para que a recusa seja registrada no histórico.
-        return Cache::lock("fiscal:correction:{$document->id}", 120)->block(10, function () use ($document, $user, $letter, $provider): FiscalDocument {
-            $document = FiscalDocument::query()->findOrFail($document->id);
-
-            if ($document->type !== DocumentType::Nfe || $document->status !== FiscalStatus::Authorized || $document->provider_reference === null) {
-                throw ValidationException::withMessages(['letter' => 'A carta de correção só pode ser emitida para NF-e autorizada.']);
-            }
-
-            if ($document->correction_count >= 20) {
-                throw ValidationException::withMessages(['letter' => 'A NF-e já tem 20 cartas de correção, o limite da SEFAZ.']);
-            }
-
-            try {
-                $provider->correct($this->setting($document), $document, $letter);
-            } catch (FiscalProviderException $exception) {
-                $transient = $exception->isTransient();
-                $this->event($document, $transient ? 'correction_unconfirmed' : 'correction_refused', ($transient ? 'Carta de correção sem confirmação: ' : 'Carta de correção recusada: ').$exception->getMessage(), null, null, $user);
-
-                throw ValidationException::withMessages(['letter' => $transient
-                    ? 'O provedor não confirmou a carta de correção. Confira o XML da nota antes de enviar de novo: a nova carta substitui a anterior.'
-                    : $exception->getMessage()]);
-            }
-
-            return DB::transaction(function () use ($document, $user, $letter): FiscalDocument {
-                $document = FiscalDocument::query()->lockForUpdate()->findOrFail($document->id);
-                $document->update(['correction_letter' => $letter, 'correction_count' => $document->correction_count + 1, 'corrected_at' => now()]);
-                $this->event($document, 'correction_sent', "Carta de correção nº {$document->correction_count} enviada: {$letter}", null, null, $user);
-                $this->audit->record('fiscal.correction_sent', Company::query()->findOrFail($document->company_id), $user, $document, ['local_number' => $document->local_number, 'sequence' => $document->correction_count]);
-                $documentId = $document->id;
-                // O XML guardado deixa de refletir a carta: os arquivos são buscados de novo no provedor.
-                DB::afterCommit(fn () => StoreFiscalDocumentFiles::dispatch($documentId));
-
-                return $document;
-            });
-        });
-    }
-
-    /**
      * Conciliação periódica: consulta documentos pendentes sem atualização recente e recoloca na fila os que ficaram
      * aguardando sem processamento.
      *
@@ -458,15 +400,27 @@ class FiscalDocumentService
      */
     public function apply(FiscalDocument $document, ProviderDocument $remote, ?User $user, string $source): FiscalDocument
     {
+        $mismatch = $this->mismatch($document, $remote);
+
+        if ($mismatch !== null) {
+            // Retorno de outra nota, empresa ou ambiente: nada é aplicado, e o histórico registra a divergência.
+            $this->event($document, 'provider_mismatch', "Retorno do provedor ignorado ({$source}): {$mismatch}", null, null, $user);
+            $this->audit->record('fiscal.provider_mismatch', Company::query()->findOrFail($document->company_id), $user, $document, ['source' => $source, 'reason' => $mismatch]);
+
+            return $document;
+        }
+
         $from = $document->status;
         $to = $remote->status;
+        // Depois da manifestação da autoridade, a identificação fiscal só é completada, nunca substituída.
+        $identity = fn (string $field, ?string $value): ?string => $from->isFinalized() && $document->getAttribute($field) !== null ? null : $value;
         $fields = array_filter([
-            'provider_reference' => $document->provider_reference ?? $remote->reference,
+            'provider_reference' => $document->provider_reference === null ? $remote->reference : null,
             'provider_status' => $remote->providerStatus !== '' ? $remote->providerStatus : null,
-            'number' => $remote->number,
-            'series' => $remote->series,
-            'access_key' => $remote->accessKey,
-            'authorization_protocol' => $remote->protocol,
+            'number' => $identity('number', $remote->number),
+            'series' => $identity('series', $remote->series),
+            'access_key' => $identity('access_key', $remote->accessKey),
+            'authorization_protocol' => $identity('authorization_protocol', $remote->protocol),
             'response_summary' => $remote->summary !== [] ? $remote->summary : null,
         ], fn (mixed $value): bool => $value !== null);
 
@@ -514,6 +468,36 @@ class FiscalDocumentService
         }
 
         return $document;
+    }
+
+    /**
+     * Divergência entre o retorno e o documento: outra referência no provedor, outro identificador de integração,
+     * outro emitente ou outro ambiente. Nulo quando o retorno pertence ao documento.
+     */
+    private function mismatch(FiscalDocument $document, ProviderDocument $remote): ?string
+    {
+        if ($document->provider_reference !== null && $remote->reference !== null && $remote->reference !== $document->provider_reference) {
+            return 'referência do provedor diferente da registrada no documento.';
+        }
+
+        $integrationId = $remote->summary['integrationId'] ?? null;
+
+        if (is_string($integrationId) && $integrationId !== '' && $integrationId !== $document->integration_id) {
+            return 'identificador de integração de outro documento.';
+        }
+
+        $cnpj = FiscalSetting::query()->where('company_id', $document->company_id)->value('cnpj');
+
+        if ($remote->issuerTaxNumber !== null && $cnpj !== null && $remote->issuerTaxNumber !== $cnpj) {
+            return 'CNPJ do emitente diferente do cadastro da empresa.';
+        }
+
+        // Spedy: `production` só em produção; `development` (SEFAZ) e `simulation` (NFS-e) só em homologação.
+        if ($remote->environment !== null && $document->environment !== null && ($remote->environment === 'production') !== ($document->environment === 'production')) {
+            return "ambiente do provedor ({$remote->environment}) diferente do documento ({$document->environment}).";
+        }
+
+        return null;
     }
 
     /** Documento ativo da mesma origem e tipo impede outro (o rejeitado deve ser corrigido e reenviado). */
@@ -598,7 +582,7 @@ class FiscalDocumentService
         $item['discount'] = CommercialMath::money((string) (($item['discount'] ?? null) ?: '0'));
         $item['is_service'] = (bool) ($item['is_service'] ?? false);
 
-        foreach (['ncm', 'cest', 'cfop', 'gtin'] as $digits) {
+        foreach (['ncm', 'cest', 'cfop', 'gtin', 'ibs_cbs_cst', 'ibs_cbs_classification'] as $digits) {
             $item[$digits] = filled($item[$digits] ?? null) ? preg_replace('/\D+/', '', (string) $item[$digits]) : null;
         }
 

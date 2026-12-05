@@ -30,11 +30,24 @@ class SimulatedSpedy
     /** Resultado do próximo cancelamento: `canceled`, `refused` ou `timeout`. */
     public string $nextCancel = 'canceled';
 
-    /** Resultado da próxima carta de correção: `accepted`, `refused` ou `timeout`. */
+    /**
+     * Resultado da próxima carta de correção: `accepted` (evento com protocolo), `pending` (aceita, evento ainda sem
+     * registro), `event_rejected` (evento recusado pela SEFAZ), `refused` (HTTP 400), `timeout` (não chegou) ou
+     * `timeout_received` (chegou e foi registrada, mas a resposta se perdeu).
+     */
     public string $nextCorrection = 'accepted';
 
-    /** Resultado da próxima inutilização: `registered`, `inProcessing`, `rejected` ou `timeout`. */
+    /**
+     * Resultado da próxima inutilização: `registered`, `inProcessing`, `rejected`, `timeout` (não chegou) ou
+     * `timeout_received` (registrada, mas a resposta se perdeu).
+     */
     public string $nextDisablement = 'registered';
+
+    /** @var array<string, list<array<string, mixed>>> Eventos por nota. */
+    public array $events = [];
+
+    /** @var array<string, array<string, mixed>> Inutilizações por id. */
+    public array $disablements = [];
 
     /** @var list<array<string, mixed>> Corpos das cartas de correção e das inutilizações recebidas. */
     public array $requests = [];
@@ -60,6 +73,27 @@ class SimulatedSpedy
     public function settle(string $id, string $status): void
     {
         $this->invoices[$id] = $this->finish([...$this->invoices[$id], 'status' => $status]);
+    }
+
+    /** Registra (ou recusa) na "SEFAZ" uma carta de correção ainda pendente, como o processamento assíncrono faria. */
+    public function settleCorrection(string $invoiceId, bool $registered = true): void
+    {
+        $this->correctionEvent($invoiceId, $registered);
+    }
+
+    /** Conclui na "SEFAZ" uma inutilização em processamento. */
+    public function settleDisablement(string $id, string $status = 'registered'): void
+    {
+        $this->disablements[$id] = [...$this->disablements[$id], 'status' => $status, 'protocolNumber' => $status === 'registered' ? 'DEMO'.random_int(100000, 999999) : null];
+    }
+
+    private function correctionEvent(string $invoiceId, bool $registered): void
+    {
+        $this->events[$invoiceId][] = [
+            'id' => (string) Str::uuid(), 'type' => 'correctionLetter', 'date' => now('America/Sao_Paulo')->format('Y-m-d\TH:i:s'),
+            'protocol' => $registered ? 'DEMO'.random_int(100000, 999999) : null, 'code' => $registered ? '135' : '573',
+            'message' => $registered ? 'Evento registrado e vinculado a NF-e (simulado).' : 'Rejeição: duplicidade de evento (simulado).', 'hasXml' => $registered,
+        ];
     }
 
     private function respond(Request $request): mixed
@@ -103,11 +137,39 @@ class SimulatedSpedy
             $outcome = $this->nextCorrection;
             $this->nextCorrection = 'accepted';
 
-            return match ($outcome) {
-                'refused' => Http::response(['message' => 'Carta de correção não aceita para esta nota (simulado).'], 400),
-                'timeout' => throw new ConnectionException('Tempo esgotado (simulado).'),
-                default => isset($this->invoices[$match[1]]) ? Http::response(['letter' => $request->data()['letter'] ?? null]) : Http::response(['message' => 'Nota não encontrada.'], 404),
-            };
+            if (! isset($this->invoices[$match[1]]) && $outcome !== 'timeout') {
+                return Http::response(['message' => 'Nota não encontrada.'], 404);
+            }
+
+            if ($outcome === 'refused') {
+                return Http::response(['message' => 'Carta de correção não aceita para esta nota (simulado).'], 400);
+            }
+
+            if (in_array($outcome, ['accepted', 'event_rejected', 'timeout_received'], true)) {
+                $this->correctionEvent($match[1], registered: $outcome !== 'event_rejected');
+            }
+
+            if (in_array($outcome, ['timeout', 'timeout_received'], true)) {
+                throw new ConnectionException('Tempo esgotado (simulado).');
+            }
+
+            return Http::response(['letter' => $request->data()['letter'] ?? null]);
+        }
+
+        if (preg_match('#^/product-invoices/([^/]+)/events$#', $path, $match) && $method === 'GET') {
+            return isset($this->invoices[$match[1]]) ? Http::response(array_reverse($this->events[$match[1]] ?? [])) : Http::response(['message' => 'Nota não encontrada.'], 404);
+        }
+
+        if (preg_match('#^/product-invoices/([^/]+)/corrections/([^/]+)/(xml|pdf)$#', $path, $match)) {
+            $event = collect($this->events[$match[1]] ?? [])->firstWhere('id', $match[2]);
+
+            if ($event === null || $event['protocol'] === null) {
+                return Http::response(['message' => 'Evento não encontrado.'], 404);
+            }
+
+            return $match[3] === 'xml'
+                ? Http::response("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<procEventoNFe demonstracao=\"true\"><evento id=\"{$match[2]}\"/><retEvento><nProt>{$event['protocol']}</nProt></retEvento></procEventoNFe>", 200, ['Content-Type' => 'application/xml'])
+                : Http::response("%PDF-1.4\n% Carta de correção de demonstração {$match[2]}\n%%EOF", 200, ['Content-Type' => 'application/pdf']);
         }
 
         if (preg_match('#^/(product-invoices|consumer-invoices)/disablements$#', $path) && $method === 'POST') {
@@ -120,12 +182,38 @@ class SimulatedSpedy
                 throw new ConnectionException('Tempo esgotado (simulado).');
             }
 
-            return Http::response([
-                'id' => (string) Str::uuid(), 'identifier' => 'ID-DEMO', 'date' => now()->format('Y-m-d\TH:i:s'), 'series' => $data['series'] ?? null,
+            $id = (string) Str::uuid();
+            $this->disablements[$id] = [
+                'id' => $id, 'identifier' => 'ID-DEMO', 'date' => now('America/Sao_Paulo')->format('Y-m-d\TH:i:s'), 'series' => (string) ($data['series'] ?? ''),
                 'initialNumber' => $data['initialNumber'] ?? null, 'finalNumber' => $data['finalNumber'] ?? null, 'reason' => $data['reason'] ?? null,
-                'protocolNumber' => $outcome === 'registered' ? 'DEMO'.random_int(100000, 999999) : null, 'status' => $outcome, 'environment' => 'development',
+                'protocolNumber' => in_array($outcome, ['registered', 'timeout_received'], true) ? 'DEMO'.random_int(100000, 999999) : null,
+                'status' => $outcome === 'timeout_received' ? 'registered' : $outcome, 'environment' => 'development',
                 'messageCode' => $outcome === 'rejected' ? '241' : '102', 'messageText' => $outcome === 'rejected' ? 'Um número da faixa já foi utilizado (simulado).' : 'Inutilização de número homologado (simulado).',
-            ]);
+            ];
+
+            if ($outcome === 'timeout_received') {
+                throw new ConnectionException('Tempo esgotado (simulado).');
+            }
+
+            return Http::response($this->disablements[$id]);
+        }
+
+        if (preg_match('#^/(product-invoices|consumer-invoices)/disablements(?:/([^/]+))?(/xml)?$#', $path, $match) && $method === 'GET') {
+            if (! isset($match[2]) || $match[2] === '') {
+                $items = array_values($this->disablements);
+
+                return Http::response(['items' => $items, 'totalCount' => count($items), 'pageSize' => 100, 'hasNext' => false]);
+            }
+
+            $item = $this->disablements[$match[2]] ?? null;
+
+            return match (true) {
+                $item === null => Http::response(['message' => 'Inutilização não encontrada.'], 404),
+                ($match[3] ?? '') === '/xml' => $item['status'] === 'registered'
+                    ? Http::response("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<procInutNFe demonstracao=\"true\"><nProt>{$item['protocolNumber']}</nProt></procInutNFe>", 200, ['Content-Type' => 'application/xml'])
+                    : Http::response(['message' => 'XML indisponível.'], 404),
+                default => Http::response($item),
+            };
         }
 
         if (! preg_match('#^/(product-invoices|consumer-invoices|service-invoices)(?:/([^/]+))?(?:/(xml|pdf|check-status))?$#', $path, $match)) {

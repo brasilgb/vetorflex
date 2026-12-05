@@ -418,9 +418,10 @@ test('root admin sets the platform key write-only and releases production per co
     $this->patch("/rootadmin/fiscal/providers/{$provider->id}", ['is_available' => true, 'document_types' => ['nfse'], 'environment' => 'sandbox'])->assertSessionHasNoErrors();
     expect($provider->refresh())->document_types->toBe(['nfse'])->and($provider->ownerKey())->toBe('chave-titular-teste');
 
+    // Produção só depois da homologação (fluxo completo em FiscalReadinessTest).
     $setting = FiscalSetting::query()->sole();
-    $this->patch("/rootadmin/fiscal/companies/{$setting->id}/release", ['released' => true])->assertSessionHasNoErrors();
-    expect($setting->refresh()->production_released_at)->not->toBeNull();
+    $this->patch("/rootadmin/fiscal/companies/{$setting->id}/release", ['released_types' => ['nfse']])->assertSessionHasErrors('released_types');
+    expect($setting->refresh()->production_released_at)->toBeNull();
 });
 
 test('the fiscal pages render', function (string $url, string $component) {

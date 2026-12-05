@@ -1,5 +1,6 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import CheckboxField from '@/components/checkbox-field';
+import FiscalChecklist from '@/components/fiscal/fiscal-checklist';
 import { fiscalBreadcrumb } from '@/components/fiscal/fiscal-nav';
 import FormField from '@/components/form-field';
 import Heading from '@/components/heading';
@@ -13,9 +14,15 @@ import {
     certificate,
     confirm,
     register,
+    responsible as responsibleRoute,
     update,
 } from '@/routes/fiscal/settings';
-import type { FiscalAddress, FiscalReadiness, Option } from '@/types';
+import type {
+    FiscalAddress,
+    FiscalChecklistStep,
+    FiscalReadiness,
+    Option,
+} from '@/types';
 
 type Settings = {
     legal_name: string | null;
@@ -33,6 +40,8 @@ type Settings = {
     series: Record<string, string>;
     nfse: Record<string, string | null>;
     product_defaults: Record<string, string | null>;
+    ibs_cbs: Record<string, string | null>;
+    readiness: { sefaz_accreditation?: boolean; city_accreditation?: boolean };
     nfce_csc_id: string | null;
     has_nfce_csc: boolean;
     registration_status: string;
@@ -118,6 +127,8 @@ export default function FiscalSettings({
     types,
     platform,
     readiness,
+    checklist,
+    responsible,
     taxRegimes,
     taxationTypes,
 }: {
@@ -130,6 +141,14 @@ export default function FiscalSettings({
         provider: string | null;
     };
     readiness: FiscalReadiness[];
+    checklist: FiscalChecklistStep[];
+    responsible: {
+        name: string | null;
+        is_me: boolean;
+        email_verified: boolean;
+        identity_verified_at: string | null;
+        my_email_verified: boolean;
+    };
     taxRegimes: Option[];
     taxationTypes: Option[];
 }) {
@@ -175,9 +194,27 @@ export default function FiscalSettings({
             pis_situation: settings.product_defaults.pis_situation ?? '',
             cofins_situation: settings.product_defaults.cofins_situation ?? '',
         },
+        ibs_cbs: {
+            mode: settings.ibs_cbs.mode ?? '',
+            cst: settings.ibs_cbs.cst ?? '',
+            classification: settings.ibs_cbs.classification ?? '',
+            nfse_cst: settings.ibs_cbs.nfse_cst ?? '',
+            nfse_classification: settings.ibs_cbs.nfse_classification ?? '',
+            nfse_operation_indicator:
+                settings.ibs_cbs.nfse_operation_indicator ?? '',
+        },
+        readiness: {
+            sefaz_accreditation:
+                settings.readiness.sefaz_accreditation ?? false,
+            city_accreditation: settings.readiness.city_accreditation ?? false,
+        },
         nfce_csc_id: settings.nfce_csc_id ?? '',
         nfce_csc: '',
     });
+    const usesSefaz =
+        form.data.enabled_types.includes('nfe') ||
+        form.data.enabled_types.includes('nfce');
+    const usesNfse = form.data.enabled_types.includes('nfse');
     const errors = form.errors as Record<string, string | undefined>;
     const text = (
         id: string,
@@ -204,7 +241,7 @@ export default function FiscalSettings({
         </FormField>
     );
     const nested = (
-        group: 'address' | 'series' | 'nfse' | 'product_defaults',
+        group: 'address' | 'series' | 'nfse' | 'product_defaults' | 'ibs_cbs',
         field: string,
         value: string,
     ) =>
@@ -231,8 +268,10 @@ export default function FiscalSettings({
                     </p>
                 )}
 
+                <FiscalChecklist steps={checklist} />
+
                 <section
-                    aria-label="Prontidão"
+                    aria-label="Situação por documento"
                     className="grid gap-3 md:grid-cols-3"
                 >
                     {readiness.map((item) => (
@@ -275,6 +314,11 @@ export default function FiscalSettings({
                                     ([key, value]) => [key, value || null],
                                 ),
                             ),
+                            ibs_cbs: Object.fromEntries(
+                                Object.entries(data.ibs_cbs).map(
+                                    ([key, value]) => [key, value || null],
+                                ),
+                            ),
                         }));
                         form.post(update.url(), {
                             preserveScroll: true,
@@ -282,7 +326,7 @@ export default function FiscalSettings({
                         });
                     }}
                 >
-                    <section className="space-y-3">
+                    <section id="emitente" className="scroll-mt-20 space-y-3">
                         <h3 className="font-medium">Emitente</h3>
                         <div className="grid gap-4 md:grid-cols-3">
                             {text(
@@ -357,7 +401,7 @@ export default function FiscalSettings({
                         </div>
                     </section>
 
-                    <section className="space-y-3">
+                    <section id="emissao" className="scroll-mt-20 space-y-3">
                         <h3 className="font-medium">Emissão</h3>
                         <div className="grid gap-4 md:grid-cols-3">
                             <FormField
@@ -470,7 +514,47 @@ export default function FiscalSettings({
                         </div>
                     </section>
 
-                    <section className="space-y-3">
+                    <section
+                        id="credenciamento"
+                        className="scroll-mt-20 space-y-3"
+                    >
+                        <h3 className="font-medium">Credenciamento</h3>
+                        <p className="text-sm text-muted-foreground">
+                            O credenciamento é feito pelo contador nos órgãos
+                            fiscais. O VetorFlex não consegue conferir: marque
+                            quando estiver concluído.
+                        </p>
+                        <div className="space-y-2">
+                            <CheckboxField
+                                id="readiness-sefaz"
+                                label="A empresa está credenciada como emissora de NF-e/NFC-e na SEFAZ do estado"
+                                disabled={!usesSefaz}
+                                checked={
+                                    form.data.readiness.sefaz_accreditation
+                                }
+                                onChange={(checked) =>
+                                    form.setData('readiness', {
+                                        ...form.data.readiness,
+                                        sefaz_accreditation: checked,
+                                    })
+                                }
+                            />
+                            <CheckboxField
+                                id="readiness-city"
+                                label="A empresa está autorizada a emitir NFS-e na prefeitura (ou no Emissor Nacional)"
+                                disabled={!usesNfse}
+                                checked={form.data.readiness.city_accreditation}
+                                onChange={(checked) =>
+                                    form.setData('readiness', {
+                                        ...form.data.readiness,
+                                        city_accreditation: checked,
+                                    })
+                                }
+                            />
+                        </div>
+                    </section>
+
+                    <section id="nfse" className="scroll-mt-20 space-y-3">
                         <h3 className="font-medium">Padrões da NFS-e</h3>
                         <div className="grid gap-4 md:grid-cols-4">
                             {text(
@@ -596,7 +680,113 @@ export default function FiscalSettings({
                         </div>
                     </section>
 
-                    <section className="space-y-3">
+                    <section
+                        id="ibs-cbs"
+                        className="scroll-mt-20 space-y-3 rounded-lg border p-4"
+                    >
+                        <h3 className="font-medium">
+                            Reforma Tributária (IBS/CBS)
+                        </h3>
+                        <p className="text-sm text-muted-foreground">
+                            Defina com o contador se a empresa já deve informar
+                            o IBS e a CBS nas notas. O VetorFlex envia só os
+                            códigos informados aqui ou no item. Alíquotas e
+                            valores não são calculados por aproximação.
+                            Obrigatório no Regime Normal.
+                        </p>
+                        <div className="grid gap-4 md:grid-cols-3">
+                            <FormField
+                                id="ibs_cbs.mode"
+                                label="Tratamento definido pelo contador"
+                                error={errors['ibs_cbs.mode']}
+                                className="md:col-span-3"
+                            >
+                                <NativeSelect
+                                    id="ibs_cbs.mode"
+                                    value={form.data.ibs_cbs.mode}
+                                    onChange={(event) =>
+                                        nested(
+                                            'ibs_cbs',
+                                            'mode',
+                                            event.target.value,
+                                        )
+                                    }
+                                >
+                                    <option value="">Ainda não definido</option>
+                                    <option value="send">
+                                        Informar IBS/CBS nas notas
+                                    </option>
+                                    <option value="not_required">
+                                        Não exigido para a empresa no momento
+                                    </option>
+                                </NativeSelect>
+                            </FormField>
+                            {form.data.ibs_cbs.mode === 'send' && (
+                                <>
+                                    {text(
+                                        'ibs_cbs.cst',
+                                        'CST padrão das mercadorias',
+                                        form.data.ibs_cbs.cst,
+                                        (value) =>
+                                            nested('ibs_cbs', 'cst', value),
+                                        '3 dígitos. O item pode ter o próprio.',
+                                    )}
+                                    {text(
+                                        'ibs_cbs.classification',
+                                        'Classificação tributária padrão (cClassTrib)',
+                                        form.data.ibs_cbs.classification,
+                                        (value) =>
+                                            nested(
+                                                'ibs_cbs',
+                                                'classification',
+                                                value,
+                                            ),
+                                        '6 dígitos',
+                                    )}
+                                    <div className="hidden md:block" />
+                                    {text(
+                                        'ibs_cbs.nfse_cst',
+                                        'CST da NFS-e',
+                                        form.data.ibs_cbs.nfse_cst,
+                                        (value) =>
+                                            nested(
+                                                'ibs_cbs',
+                                                'nfse_cst',
+                                                value,
+                                            ),
+                                        '3 dígitos',
+                                    )}
+                                    {text(
+                                        'ibs_cbs.nfse_classification',
+                                        'Classificação tributária da NFS-e',
+                                        form.data.ibs_cbs.nfse_classification,
+                                        (value) =>
+                                            nested(
+                                                'ibs_cbs',
+                                                'nfse_classification',
+                                                value,
+                                            ),
+                                        '6 dígitos',
+                                    )}
+                                    {text(
+                                        'ibs_cbs.nfse_operation_indicator',
+                                        'Indicador da operação (NFS-e)',
+                                        form.data.ibs_cbs
+                                            .nfse_operation_indicator,
+                                        (value) =>
+                                            nested(
+                                                'ibs_cbs',
+                                                'nfse_operation_indicator',
+                                                value,
+                                            ),
+                                        'Código informado pelo contador',
+                                    )}
+                                </>
+                            )}
+                        </div>
+                    </section>
+
+                    <section id="nfce" className="scroll-mt-20 space-y-3">
                         <h3 className="font-medium">NFC-e</h3>
                         <div className="grid gap-4 md:grid-cols-3">
                             {text(
@@ -625,8 +815,9 @@ export default function FiscalSettings({
                 </form>
 
                 <section
+                    id="tributacao"
                     aria-label="Confirmação tributária"
-                    className="space-y-2 rounded-lg border p-4"
+                    className="scroll-mt-20 space-y-2 rounded-lg border p-4"
                 >
                     <h3 className="font-medium">
                         Confirmação dos dados tributários
@@ -651,8 +842,9 @@ export default function FiscalSettings({
                 </section>
 
                 <section
+                    id="integracao"
                     aria-label="Provedor fiscal"
-                    className="space-y-3 rounded-lg border p-4"
+                    className="scroll-mt-20 space-y-3 rounded-lg border p-4"
                 >
                     <h3 className="font-medium">
                         Cadastro no provedor{' '}
@@ -688,7 +880,10 @@ export default function FiscalSettings({
                             ? 'Atualizar cadastro no provedor'
                             : 'Cadastrar empresa no provedor'}
                     </Button>
-                    <div className="space-y-2 border-t pt-3">
+                    <div
+                        id="certificado"
+                        className="scroll-mt-20 space-y-2 border-t pt-3"
+                    >
                         <p className="text-sm">
                             Certificado:{' '}
                             {settings.certificate_expires_at
@@ -703,6 +898,41 @@ export default function FiscalSettings({
                             />
                         )}
                     </div>
+                </section>
+
+                <section
+                    id="responsavel"
+                    aria-label="Responsável pela emissão"
+                    className="scroll-mt-20 space-y-2 rounded-lg border p-4"
+                >
+                    <h3 className="font-medium">Responsável pela emissão</h3>
+                    <p className="text-sm text-muted-foreground">
+                        Para liberar a produção, a plataforma confere a
+                        identidade de quem responde pela emissão fiscal da
+                        empresa. O e-mail do responsável precisa estar
+                        confirmado.
+                    </p>
+                    <p className="text-sm">
+                        {responsible.name
+                            ? `${responsible.name}${responsible.is_me ? ' (você)' : ''}: e-mail ${responsible.email_verified ? 'confirmado' : 'aguardando confirmação'}; identidade ${responsible.identity_verified_at ? `conferida em ${formatDateTime(responsible.identity_verified_at)}` : 'ainda não conferida pela plataforma'}.`
+                            : 'Nenhum responsável indicado.'}
+                    </p>
+                    {(!responsible.is_me || !responsible.my_email_verified) && (
+                        <Button
+                            variant="outline"
+                            onClick={() =>
+                                router.post(
+                                    responsibleRoute.url(),
+                                    {},
+                                    { preserveScroll: true },
+                                )
+                            }
+                        >
+                            {responsible.is_me
+                                ? 'Reenviar e-mail de confirmação'
+                                : 'Sou o responsável pela emissão'}
+                        </Button>
+                    )}
                 </section>
             </div>
         </>

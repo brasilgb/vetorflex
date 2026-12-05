@@ -30,17 +30,33 @@ Central de NFS-e, NF-e e NFC-e da empresa, emitidas por um provedor fiscal liber
 - **Emissão**: ambiente (homologação ou produção), tipos habilitados e série por tipo.
 - **Padrões da NFS-e**: item da LC 116, alíquota de ISS (0–5%), tipo de tributação e padrão de emissão (NFS-e Nacional/ADN ou do município).
 - **Padrões de mercadorias**: unidade, unidade tributável, origem, CFOP interno, CST/CSOSN do ICMS, CST de PIS e COFINS.
-- **Confirmação tributária**: um responsável confirma os dados, preferencialmente o contador. Alterar regime, padrões ou município desfaz a confirmação.
+- **Credenciamento**: a empresa marca quando o contador concluiu o credenciamento na SEFAZ (NF-e/NFC-e) e a autorização na prefeitura ou no Emissor Nacional (NFS-e). O VetorFlex não consegue conferir isso sozinho.
+- **Reforma Tributária (IBS/CBS)**: tratamento definido pelo contador (`ibs_cbs.mode`):
+    - `send`: informa IBS/CBS nas notas. CST (3 dígitos) e classificação tributária `cClassTrib` (6 dígitos) padrão, que o item pode substituir; para a NFS-e, CST, classificação e indicador da operação;
+    - `not_required`: o contador confirmou que a empresa ainda não precisa informar;
+    - sem definição: pendência obrigatória no Regime Normal e "atenção" nos demais regimes.
+    - Só CST e classificação são enviados. Alíquotas e valores não são calculados por aproximação (a Spedy só pede o que o contador indicar). Mudar o tratamento desfaz a confirmação tributária.
+- **Confirmação tributária**: um responsável confirma os dados, preferencialmente o contador. Alterar regime, padrões, IBS/CBS ou município desfaz a confirmação.
+- **Responsável pela emissão**: um usuário da empresa se indica como responsável. Sem e-mail confirmado, recebe um link assinado (60 minutos) para confirmá-lo. Essa confirmação é pedida só aqui; o cadastro na plataforma continua sem verificação obrigatória de e-mail.
+
+### Roteiro de preparação (`FiscalSettingsService::checklist`)
+
+Mostrado no topo das configurações e, resumido, no painel fiscal (para quem gerencia as configurações). Cada etapa tem situação (concluída, pendente, atenção ou não se aplica), o motivo e o link para a seção que resolve:
+
+1. dados da empresa; 2. inscrições; 3. credenciamento; 4. certificado; 5. configuração tributária (inclui IBS/CBS); 6. séries e numeração; 7. CSC da NFC-e; 8. município da NFS-e; 9. integração Spedy; 10. homologação (nota autorizada em homologação por tipo habilitado).
 
 ### Pendências que bloqueiam a emissão (`FiscalSettingsService::blockers`)
 
+- Emissão bloqueada pelo RootAdmin (mostra o motivo e encerra a lista).
 - Provedor indisponível ou sem chave na plataforma.
-- Tipo não liberado na plataforma.
+- Tipo não liberado na plataforma ou para a empresa (RootAdmin).
 - Tipo não habilitado na empresa.
-- Produção com a plataforma em sandbox, ou produção não liberada pelo RootAdmin.
+- Produção com a plataforma em sandbox, ou produção não liberada pelo RootAdmin **para aquele tipo**.
 - Emitente não cadastrado no provedor.
 - Certificado ausente ou vencido.
+- Inscrição estadual ausente (NF-e e NFC-e).
 - Dados tributários não confirmados.
+- IBS/CBS: Regime Normal sem tratamento definido; ou tratamento `send` com NFS-e sem CST, classificação ou indicador da operação. Item de mercadoria sem CST/classificação (nem no item, nem no padrão) é recusado na pré-visualização.
 - NFS-e sem tipo de tributação.
 - NFC-e sem ID e CSC.
 
@@ -71,11 +87,7 @@ Nenhum código fiscal é preenchido por aproximação.
     - Recusado: volta a "Autorizado", com histórico.
     - Sem resposta: fica "Cancelamento solicitado" até a consulta.
 8. **Arquivos**: autorizados e cancelados têm XML e PDF gravados pelo job `StoreFiscalDocumentFiles`, com 5 tentativas espaçadas.
-9. **Carta de correção** (somente NF-e autorizada, permissão `fiscal.issue`): `POST /product-invoices/{id}/corrections` com `letter` (15 a 1.000 caracteres).
-    - A SEFAZ considera só a carta mais recente, até 20 por nota. A tela já vem com a carta anterior, para que a nova reúna todas as correções.
-    - Não corrige valores, impostos, quantidades, destinatário nem data de emissão (Convênio SINIEF s/nº de 1970, art. 7º, § 1º-A).
-    - Uma carta por vez por nota (trava). Recusa ou falta de resposta ficam no histórico e não alteram a nota; sem resposta, a orientação é conferir o XML antes de reenviar.
-    - Aceita: grava texto, sequência e data no documento e busca de novo XML e PDF.
+9. **Carta de correção** (somente NF-e autorizada, permissão `fiscal.issue`): `POST /product-invoices/{id}/corrections` com `letter` (15 a 1.000 caracteres). Detalhes em "Carta de correção" abaixo.
 
 ### Estados
 
@@ -85,20 +97,45 @@ Rascunho, Aguardando processamento, Processando, Autorizado, Rejeitado, Denegado
 - Somente "Autorizado" é apresentado como documento válido.
 - Homologação é sempre sinalizada como "sem validade fiscal".
 - Documentos transmitidos não podem ser excluídos (trava no modelo). Só um rascunho nunca transmitido pode ser excluído.
+- **Imutabilidade**: depois de Autorizado, Denegado, Cancelamento solicitado ou Cancelado, empresa, tipo, origem, ambiente, `integration_id`, destinatário, itens, tributação, totais, referência do provedor, número, série, chave, protocolo e data de emissão não mudam mais (`FiscalDocument::IMMUTABLE_AFTER_AUTHORIZATION`, `LogicException` no modelo). Só a situação, o cancelamento, a carta vigente e os arquivos evoluem.
+- **Resposta de outra nota**: antes de aplicar qualquer retorno do provedor, `FiscalDocumentService` confere referência, `integrationId`, CNPJ do emitente e ambiente. Divergência não altera nada e fica no histórico ("provider_mismatch") e na auditoria.
 - O histórico (`fiscal_document_events`) é imutável.
+
+## Carta de correção
+
+Histórico completo em `fiscal_document_corrections` (uma linha por pedido, sem exclusão; uma carta registrada não muda mais).
+
+- **Situações**: Aguardando SEFAZ (`pending`), Registrada (`registered`), Recusada (`rejected`), Sem confirmação (`unconfirmed`) e Não registrada (`not_found`).
+- **Evidência**: a resposta do `POST` só ecoa o texto. Por isso a carta só vale como registrada quando aparece em `GET /product-invoices/{id}/events` um evento `correctionLetter` com protocolo, posterior ao pedido (tolerância de 10 minutos de relógio). Evento com código e mensagem, sem protocolo, é recusa da SEFAZ.
+- **Fluxo** (`FiscalCorrectionService`):
+    - trava por nota; uma carta em aberto é conferida antes de aceitar outra, e enquanto continuar em aberto a nova é recusada;
+    - até 20 registradas por nota; texto idêntico à carta vigente é recusado;
+    - a linha é gravada como "sem confirmação" **antes** da chamada; sem resposta, continua assim e a tela orienta conferir na SEFAZ, sem reenvio cego;
+    - recusa do provedor (400): Recusada, sem alterar a nota;
+    - aceita: Aguardando SEFAZ e conferência imediata dos eventos.
+- **Registro**: sequência = registradas + 1; o documento passa a ter texto, número e data da carta vigente; XML e PDF do evento são gravados (`{empresa}/nfe/correcoes/{ano}/{mês}/{documento}-{carta}.{xml|pdf}`, com SHA-256) e baixados por `fiscal/documents/{id}/corrections/{carta}/{xml|pdf}`.
+- **Prazos**: sem evento após 60 minutos (aguardando) ou 15 minutos (sem confirmação), a carta vira "Não registrada" (`fiscal.correction_confirmation_minutes`, `fiscal.correction_unconfirmed_minutes`). O botão "Conferir carta na SEFAZ" e o `fiscal:reconcile` fazem a conferência.
+- **Restrições legais** mostradas no formulário: não altera valores, quantidades, impostos, dados do emitente ou destinatário, datas, nem CFOP que mude a natureza (Convênio SINIEF s/nº de 1970, art. 7º, § 1º-A). O prazo legal não é codificado: fica a cargo da SEFAZ e do contador.
 
 ## Inutilização de numeração
 
-Tela "Inutilizar numeração" (`/fiscal/disablements`). O histórico fica visível com `fiscal.view`; solicitar e reenviar exigem `fiscal.cancel`.
+Tela "Inutilizar numeração" (`/fiscal/disablements`). O histórico fica visível com `fiscal.view`; solicitar, consultar e reenviar exigem `fiscal.cancel`; o XML exige `fiscal.download`.
 
 - **Uso**: números de NF-e ou NFC-e pulados que nunca serão usados. A NFS-e não tem inutilização.
 - **Envio**: `POST /{product|consumer}-invoices/disablements` com `series`, `initialNumber`, `finalNumber` e `reason` (15 a 255 caracteres).
-- **Proteções**:
-    - faixa de no máximo 1.000 números, para evitar engano (a SEFAZ não desfaz a inutilização);
-    - recusa faixas com número já usado por documento da empresa no mesmo tipo e série;
-    - recusa sobreposição com outra inutilização homologada, em processamento ou sem confirmação;
-    - uma solicitação por série de cada vez (trava) e `idempotency_key` no formulário.
-- **Situações**: Homologada (`registered`, com protocolo), Em processamento (`inProcessing`), Rejeitada (`rejected`, com o motivo), Erro no provedor (`error`) e Sem confirmação (sem resposta). As três últimas podem ser reenviadas com a mesma faixa.
+- **Escopo**: emitente (CNPJ gravado em `issuer_document`), modelo, série, ano e ambiente.
+- **Proteções contra colisão com a emissão** (`guardRange`):
+    - a numeração é atribuída pela Spedy na emissão; por isso só são aceitos números **abaixo do maior número já autorizado/transmitido** da série no ambiente. Sem nota numerada, nada é aceito;
+    - recusa números já usados por documento transmitido (autorizado, cancelado, denegado). Nota rejeitada mantém o número: deve ser corrigida e reenviada;
+    - recusa sobreposição com outra inutilização homologada, em processamento ou sem confirmação do mesmo emitente e ambiente;
+    - faixa de no máximo 1.000 números; trava por série; `idempotency_key` no formulário.
+- **Sem reenvio cego**:
+    - sem resposta, a solicitação fica "Sem confirmação" com `sent_at`;
+    - "Consultar" e o reenvio procuram antes a solicitação na Spedy (por id, ou na listagem pela série, faixa e ambiente, preferindo a registrada);
+    - só volta a ser enviada se não for localizada após 15 minutos (`fiscal.disablement_recheck_minutes`) e com a confirmação explícita do operador (diálogo com caixa de confirmação; `confirm` aceito no servidor). Cada envio soma `attempts`.
+- **Evidência**: inutilização homologada guarda protocolo e XML (`procInutNFe`) em `{empresa}/{tipo}/inutilizacoes/{ano}/{id}.xml`, com SHA-256.
+- **Conciliação**: `fiscal:reconcile` consulta as em processamento e sem confirmação, e busca o XML das homologadas que ainda não têm.
+- **Situações**: Homologada (`registered`, com protocolo), Em processamento (`inProcessing`), Rejeitada (`rejected`, com o motivo), Erro no provedor (`error`) e Sem confirmação.
 - O registro é permanente e não altera documentos, vendas, estoque ou financeiro.
 
 ## Webhooks e conciliação
@@ -111,6 +148,7 @@ Tela "Inutilizar numeração" (`/fiscal/disablements`). O histórico fica visív
     - assinatura inválida responde 401.
 - **Gravação**:
     - cada evento é gravado uma vez por `webhook-id`;
+    - o documento é localizado primeiro pelo `integrationId` e depois pela referência; referência diferente da já gravada no documento faz o evento ser ignorado;
     - um CNPJ do emitente diferente do cadastro da empresa faz o evento ser ignorado.
 - **Processamento** (`ProcessFiscalWebhook`): a situação aplicada vem sempre de nova consulta ao provedor com a chave da empresa dona do documento. O conteúdo da notificação nunca é aplicado diretamente.
     - Se o provedor não responder, a notificação fica "com falha" e a fila tenta de novo (5 tentativas espaçadas). Ela não é dada como processada.
@@ -119,6 +157,7 @@ Tela "Inutilizar numeração" (`/fiscal/disablements`). O histórico fica visív
     - Consulta documentos pendentes sem atualização há mais de 2 minutos.
     - Recoloca na fila os que ficaram "Aguardando" por mais de 10 minutos.
     - Marca como falha de comunicação os envios não localizados no provedor após 30 minutos (`fiscal.unconfirmed_after_minutes`).
+    - Confere cartas de correção em aberto e inutilizações em processamento ou sem confirmação.
     - Quem tem `fiscal.reprocess` também pode consultar pendentes e reprocessar notificações com falha pelo painel.
 
 ## Armazenamento e segurança
@@ -166,6 +205,17 @@ Tela "Inutilizar numeração" (`/fiscal/disablements`). O histórico fica visív
 | `fiscal.reprocess`       | Consultar pendentes e reprocessar notificações       |
 | `fiscal.view_reports`    | Relatórios                                           |
 
+## RootAdmin (`/rootadmin/fiscal`)
+
+- **Provedor**: disponibilidade, tipos da plataforma, ambiente, chave titular, webhook.
+- **Por empresa** (o módulo em si é habilitado em Empresas):
+    - documentos liberados para a empresa (NF-e, NFC-e, NFS-e individualmente; retirar um tipo retira também a produção dele);
+    - bloqueio da emissão com motivo (mínimo 10 caracteres); documentos já enviados continuam sendo consultados;
+    - diagnóstico: ambiente, emissora, certificado (vencido, vence em até 30 dias — `fiscal.certificate_warning_days`), tributação e IBS/CBS, pendentes, parados há mais de 1 hora, rejeitados, autorizados em produção;
+    - responsável pela emissão e conferência de identidade (documento e vínculo com o CNPJ, feita fora do sistema), possível só com o e-mail do responsável confirmado;
+    - **produção por tipo**, liberada apenas quando cumpre `FiscalReleaseService::requirements`: sem bloqueio, tipo liberado e habilitado, emissora cadastrada, certificado vigente, tributação e IBS/CBS resolvidos, nota do tipo autorizada em homologação, responsável com e-mail confirmado e identidade conferida.
+- Tudo fica na auditoria (`fiscal.production_release_changed`, `fiscal.issuance_blocked`, `fiscal.company_access_changed`, `fiscal.responsible_identity_changed`).
+
 ## Demonstração
 
 - `FiscalDemoSeeder` roda só em local e testing, com a Spedy simulada (`Database\Seeders\Support\SimulatedSpedy`). Nenhuma requisição sai do processo.
@@ -211,7 +261,7 @@ Documentação da Spedy relida em 28/11/2026. Nenhuma emissão real foi feita.
     - os campos obrigatórios variam com a fase de transição;
     - na NFS-e, é preciso habilitar os campos em Configurações > Geral da Spedy;
     - as alíquotas de transição devem ser conferidas no cronograma oficial.
-    - O VetorFlex ainda **não envia** esses blocos: pendência a resolver com o contador e na homologação, antes da produção.
+    - Desde a VETORFLEX-FISCAL-02 o VetorFlex envia CST e classificação quando o contador define o tratamento `send` (ver "Configuração fiscal").
 - **Contingência da NFC-e**:
     - exige `consumerInvoice.allowOfflineContingency` com `tokenId` e `csc`;
     - a Spedy decide quando usar a contingência; a nota fica `inContingent` e não pode ser cancelada nesse estado.
@@ -237,3 +287,13 @@ Documentação da Spedy relida em 05/12/2026 (`docs.spedy.com.br`, referência d
     - a inutilização aparece no singular (`/disablement`) nos guias e no plural (`/disablements`) na referência; o VetorFlex segue a referência;
     - a resposta da carta de correção, pela referência, só ecoa a carta (sem `eventId`), embora o guia diga que o `eventId` é retornado.
 - **Não documentados**: corpo de erro de 400, consulta posterior de uma inutilização e obrigatoriedade de IBS/CBS na NF-e em 2026.
+
+## Verificações da VETORFLEX-FISCAL-02
+
+Documentação da Spedy relida em 05/12/2026. Nenhuma emissão real foi feita. Detalhes em `VETORFLEX-FISCAL-02.md`; roteiro de homologação em `FISCAL-HOMOLOGACAO-SPEDY.md`.
+
+- **Confirmados na referência**:
+    - eventos da nota: `GET /{modelo}/{id}/events` (tipo `correctionLetter`, protocolo, código, mensagem, `hasXml`) e arquivos da carta em `GET /product-invoices/{id}/corrections/{eventId}/xml|pdf`;
+    - inutilização: `GET /{product|consumer}-invoices/disablements` (paginado; filtros de data e situação, sem série), `GET .../disablements/{id}` e `GET .../disablements/{id}/xml`; o DTO não tem ano;
+    - IBS/CBS: `items[].taxes.ibsCbs` (`cst`, `classification`, alíquotas e valores opcionais) na NF-e/NFC-e; `ibsCbs` na NFS-e (`cst`, `classification`, `operationIndicatorCode`, `isPersonalUse`…); configuração `general.taxReformFieldsEnabled` da empresa.
+- **A validar na homologação**: aceitação de CST e classificação sem alíquotas e valores; caminho singular ou plural da inutilização; IBS/CBS para o Simples Nacional; comportamento da SEFAZ ao inutilizar número de nota rejeitada.

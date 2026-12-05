@@ -57,13 +57,33 @@ export default function CorrectionLetterDialog({
                 >
                     <DialogTitle>Carta de correção</DialogTitle>
                     <DialogDescription>
-                        Corrige informações da NF-e autorizada, como descrições,
-                        endereço ou dados complementares. Não pode alterar
-                        valores, impostos, quantidades, o destinatário ou a data
-                        de emissão. A nova carta substitui as anteriores
+                        Corrige informações acessórias da NF-e autorizada, como
+                        a descrição de um item ou as informações complementares.
+                        A nova carta substitui as anteriores
                         {count > 0 ? ` (esta nota já tem ${count})` : ''}: reúna
                         todas as correções no texto.
                     </DialogDescription>
+                    <div className="rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
+                        <p className="font-medium">
+                            A carta de correção não pode alterar:
+                        </p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">
+                            <li>valores, quantidades, preços ou totais;</li>
+                            <li>
+                                impostos (base de cálculo, alíquota ou valor);
+                            </li>
+                            <li>
+                                dados do destinatário ou do emitente (nome,
+                                CPF/CNPJ, endereço);
+                            </li>
+                            <li>datas de emissão ou de saída;</li>
+                            <li>CFOP que mude a natureza da operação.</li>
+                        </ul>
+                        <p className="mt-2 text-muted-foreground">
+                            Nesses casos, cancele dentro do prazo e emita outra
+                            nota, ou fale com o contador.
+                        </p>
+                    </div>
                     <FormField
                         id="correction-letter"
                         label="Correções"
@@ -83,7 +103,9 @@ export default function CorrectionLetterDialog({
                         />
                     </FormField>
                     <p className="text-xs text-muted-foreground">
-                        {length} de 1.000 caracteres (mínimo 15).
+                        {length} de 1.000 caracteres (mínimo 15). A carta só
+                        vale depois do registro na SEFAZ, conferido
+                        automaticamente.
                     </p>
                     <DialogFooter className="gap-2">
                         <DialogClose asChild>

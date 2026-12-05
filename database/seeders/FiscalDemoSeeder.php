@@ -178,7 +178,7 @@ class FiscalDemoSeeder extends Seeder
 
         $this->spedy->issuerCnpj = $cnpj;
         FiscalSetting::query()->updateOrCreate(['company_id' => $this->company->id], [
-            'legal_name' => "{$name} (demonstração) LTDA", 'trade_name' => $name, 'cnpj' => $cnpj,
+            'legal_name' => "{$name} (demonstração) LTDA", 'trade_name' => $name, 'cnpj' => $cnpj, 'state_registration' => '110042490114', 'municipal_registration' => '12345678',
             'email' => 'fiscal@demonstracao.vetorflex.test',
             'address' => ['street' => 'Rua de Demonstração', 'number' => '1', 'district' => 'Centro', 'postal_code' => '01001000', 'city' => 'São Paulo', 'state' => 'SP'],
             'city_code' => '3550308', 'tax_regime' => 'simplesNacional', 'provider' => 'spedy', 'environment' => 'homologation',

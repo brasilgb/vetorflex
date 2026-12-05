@@ -12,28 +12,28 @@ O funcionamento do módulo está em `FISCAL.md`. Este relatório registra a audi
 
 ## 2. Inventário funcional
 
-| Área                                                      | Situação antes                   | Situação agora                     |
-| --------------------------------------------------------- | -------------------------------- | ---------------------------------- |
-| Configuração por empresa (emitente, regime, séries, NFS-e, padrões de mercadoria, CSC) | Completa                         | Sem mudança                        |
-| Cadastro do emitente e certificado A1 direto no provedor  | Completo                         | Sem mudança                        |
-| Credenciais criptografadas e isoladas por empresa         | Completo                         | Sem mudança                        |
-| Rascunho avulso ou de origem (venda, PDV, conta a receber) | Completo, idempotente            | Sem mudança                        |
-| Pré-visualização com pendências, sem transmitir           | Completo                         | Sem mudança                        |
-| Transmissão assíncrona com `integrationId` estável        | Completo                         | Sem mudança                        |
-| Consulta por `integrationId` após falha                   | **Parcial**: aceitava outra nota | Corrigida                          |
-| Autorização, rejeição, denegação, códigos SPD transitórios | Completo                         | Sem mudança                        |
-| Cancelamento                                              | Completo                         | Sem mudança                        |
-| Carta de correção (NF-e)                                  | **Ausente**                      | Implementada                       |
-| Inutilização de numeração (NF-e e NFC-e)                  | **Ausente**                      | Implementada                       |
-| XML e PDF em disco privado com SHA-256                    | Completo                         | Buscados de novo após a carta de correção |
-| Histórico imutável e auditoria                            | Completo                         | Novos eventos de correção e inutilização |
-| Webhooks assinados (Standard Webhooks) e deduplicados     | **Parcial**: perdia a notificação com o provedor fora do ar | Corrigido |
-| Conciliação a cada 5 minutos                              | Completo                         | Sem mudança                        |
-| Exportação CSV e relatório por tipo e situação            | Completo                         | Sem mudança                        |
-| BI fiscal                                                 | **Parcial**                      | Complementado                      |
-| RootAdmin (provedor, chave, webhook, liberação de produção, pendentes, falhas) | Completo                         | Sem mudança                        |
-| Contingência                                              | Não declarada (decisão anterior) | Sem mudança                        |
-| IBS/CBS (Reforma Tributária)                              | Não enviado                      | Pendência de homologação           |
+| Área                                                                                   | Situação antes                                              | Situação agora                            |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------- |
+| Configuração por empresa (emitente, regime, séries, NFS-e, padrões de mercadoria, CSC) | Completa                                                    | Sem mudança                               |
+| Cadastro do emitente e certificado A1 direto no provedor                               | Completo                                                    | Sem mudança                               |
+| Credenciais criptografadas e isoladas por empresa                                      | Completo                                                    | Sem mudança                               |
+| Rascunho avulso ou de origem (venda, PDV, conta a receber)                             | Completo, idempotente                                       | Sem mudança                               |
+| Pré-visualização com pendências, sem transmitir                                        | Completo                                                    | Sem mudança                               |
+| Transmissão assíncrona com `integrationId` estável                                     | Completo                                                    | Sem mudança                               |
+| Consulta por `integrationId` após falha                                                | **Parcial**: aceitava outra nota                            | Corrigida                                 |
+| Autorização, rejeição, denegação, códigos SPD transitórios                             | Completo                                                    | Sem mudança                               |
+| Cancelamento                                                                           | Completo                                                    | Sem mudança                               |
+| Carta de correção (NF-e)                                                               | **Ausente**                                                 | Implementada                              |
+| Inutilização de numeração (NF-e e NFC-e)                                               | **Ausente**                                                 | Implementada                              |
+| XML e PDF em disco privado com SHA-256                                                 | Completo                                                    | Buscados de novo após a carta de correção |
+| Histórico imutável e auditoria                                                         | Completo                                                    | Novos eventos de correção e inutilização  |
+| Webhooks assinados (Standard Webhooks) e deduplicados                                  | **Parcial**: perdia a notificação com o provedor fora do ar | Corrigido                                 |
+| Conciliação a cada 5 minutos                                                           | Completo                                                    | Sem mudança                               |
+| Exportação CSV e relatório por tipo e situação                                         | Completo                                                    | Sem mudança                               |
+| BI fiscal                                                                              | **Parcial**                                                 | Complementado                             |
+| RootAdmin (provedor, chave, webhook, liberação de produção, pendentes, falhas)         | Completo                                                    | Sem mudança                               |
+| Contingência                                                                           | Não declarada (decisão anterior)                            | Sem mudança                               |
+| IBS/CBS (Reforma Tributária)                                                           | Não enviado                                                 | Pendência de homologação                  |
 
 Nenhuma tela de produção usa dados simulados. A Spedy simulada só existe nos seeders de demonstração (local e testing) e nos testes.
 

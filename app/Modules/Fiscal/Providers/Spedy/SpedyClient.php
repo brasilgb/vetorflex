@@ -164,6 +164,27 @@ class SpedyClient
     }
 
     /**
+     * Eventos da nota (`GET /{modelo}/{id}/events`, `InvoiceEventResultDto[]`), dos mais recentes para os mais antigos:
+     * tipo, data, protocolo, código e mensagem da autoridade fiscal.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function invoiceEvents(string $model, string $invoiceId): array
+    {
+        $path = self::modelPath($model)."/{$invoiceId}/events";
+        $events = $this->json(fn () => $this->request()->get($path), $path);
+        $items = is_array($events) && array_is_list($events) ? $events : (array) (is_array($events) ? ($events['items'] ?? []) : []);
+
+        return array_values(array_filter($items, 'is_array'));
+    }
+
+    /** XML (`procEventoNFe`) ou PDF de uma carta de correção registrada. */
+    public function correctionFile(string $invoiceId, string $eventId, string $format): string
+    {
+        return $this->download(self::modelPath('nfe')."/{$invoiceId}/corrections/{$eventId}/".($format === 'xml' ? 'xml' : 'pdf'));
+    }
+
+    /**
      * Inutilização de numeração (`POST /{product|consumer}-invoices/disablements`, `InvoiceDisablementResultDto`).
      *
      * @return array<string, mixed>
@@ -173,10 +194,48 @@ class SpedyClient
         return $this->send('post', self::modelPath($model).'/disablements', ['series' => $series, 'initialNumber' => $from, 'finalNumber' => $until, 'reason' => $reason]);
     }
 
+    /** @return array<string, mixed> */
+    public function getDisablement(string $model, string $id): array
+    {
+        return $this->send('get', self::modelPath($model)."/disablements/{$id}");
+    }
+
+    /**
+     * Inutilizações solicitadas no período (`GET /{modelo}/disablements`, paginada). A API não filtra por série ou
+     * faixa: a conferência é feita por quem chama.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listDisablements(string $model, string $initialDate, string $endDate, int $maxPages = 5): array
+    {
+        $items = [];
+
+        for ($page = 1; $page <= $maxPages; $page++) {
+            $path = self::modelPath($model).'/disablements';
+            $result = $this->handle(fn () => $this->request()->get($path, ['initialDate' => $initialDate, 'endDate' => $endDate, 'page' => $page, 'pageSize' => 100]), $path);
+            $items = [...$items, ...array_values(array_filter((array) ($result['items'] ?? []), 'is_array'))];
+
+            if (($result['hasNext'] ?? false) !== true) {
+                return $items;
+            }
+        }
+
+        throw new FiscalProviderException('Muitas inutilizações no período para conferir. Consulte o painel da Spedy.');
+    }
+
+    /** XML homologado da inutilização (`procInutNFe`). */
+    public function disablementXml(string $model, string $id): string
+    {
+        return $this->download(self::modelPath($model)."/disablements/{$id}/xml");
+    }
+
     public function downloadInvoiceFile(string $model, string $invoiceId, string $format): string
     {
-        $path = self::modelPath($model)."/{$invoiceId}/".($format === 'xml' ? 'xml' : 'pdf');
+        return $this->download(self::modelPath($model)."/{$invoiceId}/".($format === 'xml' ? 'xml' : 'pdf'));
+    }
 
+    private function download(string $path): string
+    {
         try {
             $response = $this->request()->get($path);
         } catch (ConnectionException) {
@@ -207,6 +266,12 @@ class SpedyClient
     /** @return array<string, mixed> */
     private function handle(callable $call, string $path): array
     {
+        return (array) ($this->json($call, $path) ?? []);
+    }
+
+    /** Corpo JSON da resposta bem-sucedida (objeto ou lista). */
+    private function json(callable $call, string $path): mixed
+    {
         try {
             /** @var Response $response */
             $response = $call();
@@ -220,7 +285,7 @@ class SpedyClient
             throw $this->exceptionFor($response, $path);
         }
 
-        return (array) ($response->json() ?? []);
+        return $response->json();
     }
 
     private function request(): PendingRequest

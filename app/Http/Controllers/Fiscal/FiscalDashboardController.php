@@ -35,6 +35,7 @@ class FiscalDashboardController extends FiscalController
             'indicators' => $queries->indicators($company, $now->startOfMonth(), $now->endOfMonth()),
             'statuses' => FiscalStatus::options(),
             'readiness' => array_map(fn (DocumentType $type): array => ['type' => $type->value, 'label' => $type->label(), 'enabled' => $setting->enables($type), 'blockers' => $settings->blockers($setting, $type)], DocumentType::cases()),
+            'checklist' => $this->can($request, FiscalPermission::ManageSettings) ? $settings->checklist($setting) : [],
             'environment' => $setting->environment,
             'attention' => FiscalDocument::query()->where('company_id', $company->id)
                 ->whereIn('status', [FiscalStatus::Rejected, FiscalStatus::Denied, FiscalStatus::CommunicationFailure, FiscalStatus::Processing, FiscalStatus::Queued, FiscalStatus::CancelRequested])

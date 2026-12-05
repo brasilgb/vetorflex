@@ -64,9 +64,20 @@ use LogicException;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Collection<int, FiscalDocumentEvent> $events
+ * @property-read Collection<int, FiscalDocumentCorrection> $corrections
  */
 class FiscalDocument extends Model
 {
+    /**
+     * Conteúdo e identificação fiscal que não mudam depois que a autoridade fiscal se manifestou (autorizado,
+     * denegado, cancelamento solicitado ou cancelado). Correções posteriores só por carta de correção ou nova nota.
+     */
+    public const IMMUTABLE_AFTER_AUTHORIZATION = [
+        'company_id', 'local_number', 'type', 'origin', 'origin_type', 'origin_id', 'provider', 'environment', 'integration_id', 'receiver_party_id',
+        'receiver', 'items', 'tax_data', 'description', 'notes', 'payment_method', 'items_total', 'discount_total', 'total', 'provider_reference',
+        'number', 'series', 'access_key', 'authorization_protocol', 'issued_at',
+    ];
+
     protected $fillable = [
         'company_id', 'local_number', 'type', 'status', 'origin', 'origin_type', 'origin_id', 'origin_label', 'provider', 'environment', 'integration_id',
         'receiver_party_id', 'receiver', 'items', 'tax_data', 'description', 'notes', 'payment_method', 'items_total', 'discount_total', 'total',
@@ -80,6 +91,15 @@ class FiscalDocument extends Model
         static::deleting(function (FiscalDocument $document): void {
             if ($document->status !== FiscalStatus::Draft) {
                 throw new LogicException('Documentos fiscais transmitidos não podem ser excluídos.');
+            }
+        });
+        static::updating(function (FiscalDocument $document): void {
+            $original = FiscalStatus::tryFrom((string) $document->getRawOriginal('status'));
+
+            if ($original !== null && $original->isFinalized() && $document->isDirty(self::IMMUTABLE_AFTER_AUTHORIZATION)) {
+                $fields = implode(', ', array_keys(array_intersect_key($document->getDirty(), array_flip(self::IMMUTABLE_AFTER_AUTHORIZATION))));
+
+                throw new LogicException("Documento fiscal {$original->label()} não pode ter os dados alterados ({$fields}).");
             }
         });
     }
@@ -110,6 +130,12 @@ class FiscalDocument extends Model
     public function events(): HasMany
     {
         return $this->hasMany(FiscalDocumentEvent::class);
+    }
+
+    /** @return HasMany<FiscalDocumentCorrection, $this> */
+    public function corrections(): HasMany
+    {
+        return $this->hasMany(FiscalDocumentCorrection::class);
     }
 
     public function hasFiles(): bool

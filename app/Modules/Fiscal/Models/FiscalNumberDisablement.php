@@ -15,6 +15,8 @@ use LogicException;
  * @property int $company_id
  * @property DocumentType $type
  * @property string $environment
+ * @property string|null $issuer_document
+ * @property int|null $year
  * @property int $series
  * @property int $initial_number
  * @property int $final_number
@@ -24,6 +26,11 @@ use LogicException;
  * @property string|null $provider_reference
  * @property string|null $protocol
  * @property string|null $message
+ * @property int $attempts
+ * @property CarbonImmutable|null $sent_at
+ * @property CarbonImmutable|null $checked_at
+ * @property string|null $xml_path
+ * @property string|null $xml_sha256
  * @property string $idempotency_key
  * @property int|null $user_id
  * @property string|null $user_name
@@ -41,12 +48,12 @@ class FiscalNumberDisablement extends Model
 
     public const ERROR = 'error';
 
-    /** Sem resposta do provedor: pode ter sido recebida. Repetir a mesma faixa é seguro na SEFAZ. */
+    /** Sem resposta do provedor: pode ter sido recebida. Procurada no provedor antes de qualquer reenvio. */
     public const UNCONFIRMED = 'unconfirmed';
 
     protected $fillable = [
-        'company_id', 'type', 'environment', 'series', 'initial_number', 'final_number', 'reason', 'status', 'provider', 'provider_reference',
-        'protocol', 'message', 'idempotency_key', 'user_id', 'user_name',
+        'company_id', 'type', 'environment', 'issuer_document', 'year', 'series', 'initial_number', 'final_number', 'reason', 'status', 'provider',
+        'provider_reference', 'protocol', 'message', 'attempts', 'sent_at', 'checked_at', 'xml_path', 'xml_sha256', 'idempotency_key', 'user_id', 'user_name',
     ];
 
     protected static function booted(): void
@@ -61,6 +68,10 @@ class FiscalNumberDisablement extends Model
             'series' => 'integer',
             'initial_number' => 'integer',
             'final_number' => 'integer',
+            'year' => 'integer',
+            'attempts' => 'integer',
+            'sent_at' => 'datetime',
+            'checked_at' => 'datetime',
         ];
     }
 
@@ -76,7 +87,7 @@ class FiscalNumberDisablement extends Model
         };
     }
 
-    /** Recusada ou sem confirmação: a mesma faixa pode ser enviada de novo. */
+    /** Recusada ou sem confirmação: pode ser reenviada, com confirmação e (sem confirmação) após conferência. */
     public function canRetry(): bool
     {
         return in_array($this->status, [self::REJECTED, self::ERROR, self::UNCONFIRMED], true);

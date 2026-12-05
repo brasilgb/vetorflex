@@ -103,6 +103,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('fiscal/providers/{provider}/test', [FiscalAdminController::class, 'test'])->name('fiscal.providers.test');
         Route::post('fiscal/providers/{provider}/webhook', [FiscalAdminController::class, 'webhook'])->name('fiscal.providers.webhook');
         Route::patch('fiscal/companies/{setting}/release', [FiscalAdminController::class, 'release'])->name('fiscal.companies.release');
+        Route::patch('fiscal/companies/{setting}/access', [FiscalAdminController::class, 'access'])->name('fiscal.companies.access');
+        Route::patch('fiscal/companies/{setting}/block', [FiscalAdminController::class, 'block'])->name('fiscal.companies.block');
+        Route::patch('fiscal/companies/{setting}/identity', [FiscalAdminController::class, 'identity'])->name('fiscal.companies.identity');
     });
 });
 

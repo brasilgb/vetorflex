@@ -12,6 +12,7 @@ use App\Modules\Fiscal\Models\FiscalSetting;
 use App\Modules\Fiscal\Models\FiscalWebhookEvent;
 use App\Modules\Fiscal\Providers\FiscalProviderException;
 use App\Modules\Fiscal\Providers\FiscalProviderRegistry;
+use App\Modules\Fiscal\Services\FiscalReleaseService;
 use App\Modules\Fiscal\Services\FiscalWebhookService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,12 +24,13 @@ use Inertia\Response;
 
 /**
  * Documentos fiscais na plataforma: provedor, tipos liberados, ambiente e chave da empresa titular (somente escrita,
- * criptografada), registro do webhook, liberação de produção por empresa e indicadores agregados (contagens, sem
- * valores nem dados fiscais das empresas).
+ * criptografada), registro do webhook e indicadores agregados (contagens, sem valores nem dados fiscais das empresas).
+ * Por empresa: tipos liberados, bloqueio de emissão, diagnóstico (pendências, documentos parados, certificado),
+ * conferência de identidade do responsável e liberação de produção por tipo, somente após a homologação.
  */
 class FiscalAdminController extends Controller
 {
-    public function index(FiscalProviderRegistry $providers): Response
+    public function index(FiscalProviderRegistry $providers, FiscalReleaseService $release): Response
     {
         $providers->ensureRegistered();
 
@@ -48,16 +50,28 @@ class FiscalAdminController extends Controller
                 'capabilities' => isset($providers->all()[$provider->identifier]) ? $providers->get($provider->identifier)->capabilities()->toArray() : [],
             ])->values()->all(),
             'types' => array_map(fn (DocumentType $type): array => ['value' => $type->value, 'label' => $type->label()], DocumentType::cases()),
-            'companies' => FiscalSetting::query()->with('company:id,name')->get()->map(fn (FiscalSetting $setting): array => [
+            'companies' => FiscalSetting::query()->with(['company:id,name', 'responsible:id,name,email,email_verified_at'])->get()->map(fn (FiscalSetting $setting): array => [
                 'id' => $setting->id,
+                'company_id' => $setting->company_id,
                 'company' => $setting->company?->name,
                 'environment' => $setting->environment,
                 'is_registered' => $setting->isRegistered(),
                 'registration_error' => $setting->registration_error,
                 'certificate_expires_at' => $setting->certificate_expires_at?->toIso8601String(),
                 'tax_settings_confirmed' => $setting->tax_settings_confirmed_at !== null,
+                'tax_regime' => $setting->tax_regime,
+                'ibs_cbs_mode' => $setting->ibsCbsMode(),
                 'production_released_at' => $setting->production_released_at?->toIso8601String(),
+                'production_released_by' => $setting->production_released_by,
+                'allowed_types' => $setting->allowed_types,
+                'released_types' => $setting->released_types ?? [],
+                'blocked_at' => $setting->issuance_blocked_at?->toIso8601String(),
+                'block_reason' => $setting->issuance_block_reason,
+                'responsible' => $setting->responsible === null ? null : ['name' => $setting->responsible->name, 'email' => $setting->responsible->email, 'email_verified' => $setting->responsible->email_verified_at !== null],
+                'identity_verified_at' => $setting->identity_verified_at?->toIso8601String(),
+                'identity_verified_by' => $setting->identity_verified_by,
                 'documents' => FiscalDocument::query()->where('company_id', $setting->company_id)->count(),
+                ...$release->diagnostics($setting),
             ])->values()->all(),
             'indicators' => [
                 'authorized_last_30_days' => FiscalDocument::query()->where('status', FiscalStatus::Authorized)->where('issued_at', '>=', now()->subDays(30))->count(),
@@ -131,13 +145,42 @@ class FiscalAdminController extends Controller
         return back();
     }
 
-    /** Libera (ou revoga) a emissão em produção para uma empresa, após a homologação acompanhada. */
-    public function release(Request $request, FiscalSetting $setting, AuditService $audit): RedirectResponse
+    /** Libera (ou revoga) a produção por tipo, após a homologação acompanhada; cada tipo novo cumpre os requisitos. */
+    public function release(Request $request, FiscalSetting $setting, FiscalReleaseService $release): RedirectResponse
     {
-        $validated = $request->validate(['released' => ['required', 'boolean']]);
-        $setting->forceFill($validated['released'] ? ['production_released_at' => now(), 'production_released_by' => $request->user()->name] : ['production_released_at' => null, 'production_released_by' => null])->save();
-        $audit->record('fiscal.production_release_changed', $setting->company, $request->user(), $setting, ['released' => (bool) $validated['released']]);
-        Inertia::flash('toast', ['type' => 'success', 'message' => $validated['released'] ? 'Produção liberada para a empresa.' : 'Liberação de produção revogada.']);
+        $validated = $request->validate(['released_types' => ['present', 'array'], 'released_types.*' => [Rule::enum(DocumentType::class)]]);
+        $release->release($setting, $request->user(), array_values($validated['released_types']));
+        Inertia::flash('toast', ['type' => 'success', 'message' => $validated['released_types'] === [] ? 'Liberação de produção revogada.' : 'Liberação de produção atualizada.']);
+
+        return back();
+    }
+
+    /** Tipos liberados para a empresa (vazio com `all`: todos os da plataforma). */
+    public function access(Request $request, FiscalSetting $setting, FiscalReleaseService $release): RedirectResponse
+    {
+        $validated = $request->validate(['all' => ['required', 'boolean'], 'allowed_types' => ['array'], 'allowed_types.*' => [Rule::enum(DocumentType::class)]]);
+        $release->access($setting, $request->user(), $validated['all'] ? null : array_values($validated['allowed_types'] ?? []));
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Tipos de documento da empresa atualizados.']);
+
+        return back();
+    }
+
+    /** Bloqueia (com motivo) ou desbloqueia a emissão da empresa. */
+    public function block(Request $request, FiscalSetting $setting, FiscalReleaseService $release): RedirectResponse
+    {
+        $validated = $request->validate(['blocked' => ['required', 'boolean'], 'reason' => ['nullable', 'required_if:blocked,true', 'string', 'max:255']], ['reason.required_if' => 'Informe o motivo do bloqueio.']);
+        $release->block($setting, $request->user(), $validated['blocked'] ? (string) $validated['reason'] : null);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $validated['blocked'] ? 'Emissão da empresa bloqueada.' : 'Emissão da empresa desbloqueada.']);
+
+        return back();
+    }
+
+    /** Registra (ou desfaz) a conferência de identidade do responsável pela emissão. */
+    public function identity(Request $request, FiscalSetting $setting, FiscalReleaseService $release): RedirectResponse
+    {
+        $validated = $request->validate(['verified' => ['required', 'boolean']]);
+        $release->verifyIdentity($setting, $request->user(), (bool) $validated['verified']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $validated['verified'] ? 'Identidade do responsável conferida.' : 'Conferência de identidade desfeita.']);
 
         return back();
     }

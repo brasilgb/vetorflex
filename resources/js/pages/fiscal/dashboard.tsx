@@ -1,4 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
+import FiscalChecklist from '@/components/fiscal/fiscal-checklist';
 import { fiscalBreadcrumb } from '@/components/fiscal/fiscal-nav';
 import {
     FiscalEnvironmentBadge,
@@ -13,12 +14,18 @@ import { index as disablements } from '@/routes/fiscal/disablements';
 import { create, index, show } from '@/routes/fiscal/documents';
 import { index as reports } from '@/routes/fiscal/reports';
 import { reprocess } from '@/routes/fiscal/webhook-events';
-import type { FiscalDocument, FiscalReadiness, Option } from '@/types';
+import type {
+    FiscalChecklistStep,
+    FiscalDocument,
+    FiscalReadiness,
+    Option,
+} from '@/types';
 
 export default function FiscalDashboard({
     indicators,
     statuses,
     readiness,
+    checklist,
     environment,
     attention,
     failedEvents,
@@ -33,6 +40,7 @@ export default function FiscalDashboard({
     };
     statuses: Option[];
     readiness: FiscalReadiness[];
+    checklist: FiscalChecklistStep[];
     environment: string;
     attention: FiscalDocument[];
     failedEvents: {
@@ -124,6 +132,19 @@ export default function FiscalDashboard({
                         </div>
                     ))}
                 </dl>
+
+                {abilities.settings &&
+                    checklist.some(
+                        (step) =>
+                            step.status === 'pending' ||
+                            step.status === 'attention',
+                    ) && (
+                        <FiscalChecklist
+                            steps={checklist}
+                            linkToSettings
+                            compact
+                        />
+                    )}
 
                 <section
                     aria-label="Prontidão para emissão"

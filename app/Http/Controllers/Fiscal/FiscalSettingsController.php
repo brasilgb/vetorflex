@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers\Fiscal;
 
+use App\Models\User;
 use App\Modules\Fiscal\Enums\DocumentType;
+use App\Modules\Fiscal\Models\FiscalSetting;
 use App\Modules\Fiscal\Providers\FiscalProviderRegistry;
 use App\Modules\Fiscal\Providers\Spedy\SpedyPayloadBuilder;
 use App\Modules\Fiscal\Services\FiscalModule;
+use App\Modules\Fiscal\Services\FiscalReleaseService;
 use App\Modules\Fiscal\Services\FiscalSettingsService;
 use App\Modules\Fiscal\Support\FiscalPresenter;
 use Illuminate\Http\RedirectResponse;
@@ -37,6 +40,14 @@ class FiscalSettingsController extends FiscalController
                 'provider' => $availability?->name,
             ],
             'readiness' => array_map(fn (DocumentType $type): array => ['type' => $type->value, 'label' => $type->shortLabel(), 'blockers' => $this->settings->blockers($setting, $type)], DocumentType::cases()),
+            'checklist' => $this->settings->checklist($setting),
+            'responsible' => [
+                'name' => $setting->responsible?->name,
+                'is_me' => $setting->responsible_user_id === $request->user()->id,
+                'email_verified' => $setting->responsible?->email_verified_at !== null,
+                'identity_verified_at' => $setting->identity_verified_at?->toIso8601String(),
+                'my_email_verified' => $request->user()->email_verified_at !== null,
+            ],
             'taxRegimes' => [
                 ['value' => 'simplesNacional', 'label' => 'Simples Nacional'],
                 ['value' => 'simplesNacionalExcessoSublimite', 'label' => 'Simples Nacional — excesso de sublimite'],
@@ -96,7 +107,22 @@ class FiscalSettingsController extends FiscalController
             'product_defaults.cofins_situation' => ['nullable', 'digits:2'],
             'nfce_csc_id' => ['nullable', 'string', 'max:10'],
             'nfce_csc' => ['nullable', 'string', 'max:60'],
-        ], ['cnpj.regex' => 'Informe um CNPJ com 14 dígitos.', 'city_code.digits' => 'O código IBGE do município tem 7 dígitos.', 'product_defaults.cfop.regex' => 'CFOP padrão: operação interna de saída (5xxx). O interestadual é ajustado na emissão.']);
+            'ibs_cbs' => ['array'],
+            'ibs_cbs.mode' => ['nullable', Rule::in([FiscalSetting::IBS_CBS_SEND, FiscalSetting::IBS_CBS_NOT_REQUIRED])],
+            'ibs_cbs.cst' => ['nullable', 'digits:3'],
+            'ibs_cbs.classification' => ['nullable', 'digits:6'],
+            'ibs_cbs.nfse_cst' => ['nullable', 'digits:3'],
+            'ibs_cbs.nfse_classification' => ['nullable', 'digits:6'],
+            'ibs_cbs.nfse_operation_indicator' => ['nullable', 'digits_between:1,6'],
+            'readiness' => ['array'],
+            'readiness.sefaz_accreditation' => ['nullable', 'boolean'],
+            'readiness.city_accreditation' => ['nullable', 'boolean'],
+        ], [
+            'ibs_cbs.cst.digits' => 'O CST do IBS/CBS tem 3 dígitos.',
+            'ibs_cbs.classification.digits' => 'A classificação tributária (cClassTrib) tem 6 dígitos.',
+            'ibs_cbs.nfse_cst.digits' => 'O CST do IBS/CBS tem 3 dígitos.',
+            'ibs_cbs.nfse_classification.digits' => 'A classificação tributária (cClassTrib) tem 6 dígitos.',
+            'ibs_cbs.nfse_operation_indicator.digits_between' => 'O indicador da operação é numérico (informado pelo contador).', 'cnpj.regex' => 'Informe um CNPJ com 14 dígitos.', 'city_code.digits' => 'O código IBGE do município tem 7 dígitos.', 'product_defaults.cfop.regex' => 'CFOP padrão: operação interna de saída (5xxx). O interestadual é ajustado na emissão.']);
         $this->settings->save($this->company($request), $request->user(), $validated);
         $this->toast('Configuração fiscal salva.');
 
@@ -117,6 +143,26 @@ class FiscalSettingsController extends FiscalController
         $this->toast('Empresa cadastrada como emissora no provedor fiscal.');
 
         return back();
+    }
+
+    /** O usuário atual passa a ser o responsável pela emissão; sem e-mail confirmado, recebe o link. */
+    public function responsible(Request $request, FiscalReleaseService $release): RedirectResponse
+    {
+        $company = $this->company($request);
+        $release->assignResponsible($company, $this->module->settings($company), $request->user());
+        $this->toast($request->user()->email_verified_at === null ? "Enviamos um link de confirmação para {$request->user()->email}. Ele vale por 60 minutos." : 'Você é o responsável pela emissão fiscal desta empresa.');
+
+        return back();
+    }
+
+    /** Link assinado do e-mail de confirmação do responsável. */
+    public function verifyResponsible(Request $request, User $user, string $hash, FiscalReleaseService $release): RedirectResponse
+    {
+        abort_unless($request->user()?->id === $user->id, 403);
+        $release->confirmEmail($user, $hash);
+        $this->toast('E-mail confirmado. A plataforma ainda confere a identidade do responsável antes de liberar a produção.');
+
+        return to_route('fiscal.dashboard');
     }
 
     public function certificate(Request $request): RedirectResponse

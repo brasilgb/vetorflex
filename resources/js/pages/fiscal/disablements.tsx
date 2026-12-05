@@ -1,4 +1,4 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { fiscalBreadcrumb } from '@/components/fiscal/fiscal-nav';
 import { FiscalEnvironmentBadge } from '@/components/fiscal/fiscal-status';
@@ -8,10 +8,24 @@ import NativeSelect from '@/components/native-select';
 import NativeTextarea from '@/components/native-textarea';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useTenant } from '@/hooks/use-tenant';
 import { uuid } from '@/lib/uuid';
-import { index, retry, store } from '@/routes/fiscal/disablements';
+import {
+    check,
+    download,
+    index,
+    retry,
+    store,
+} from '@/routes/fiscal/disablements';
 
 type Disablement = {
     id: number;
@@ -26,6 +40,11 @@ type Disablement = {
     status_label: string;
     protocol: string | null;
     message: string | null;
+    year: number | null;
+    attempts: number;
+    checked_at: string | null;
+    has_xml: boolean;
+    can_check: boolean;
     can_retry: boolean;
     user_name: string | null;
     created_at: string | null;
@@ -45,15 +64,37 @@ export default function FiscalDisablements({
     environment,
     maxRange,
     canRequest,
+    canDownload,
+    recheckMinutes,
 }: {
     disablements: Disablement[];
     types: { value: string; label: string; series: string }[];
     environment: string;
     maxRange: number;
     canRequest: boolean;
+    canDownload: boolean;
+    recheckMinutes: number;
 }) {
     const { formatDateTime } = useTenant();
-    const [retrying, setRetrying] = useState<number | null>(null);
+    const pageErrors = usePage().props.errors as Record<string, string>;
+    const [busy, setBusy] = useState<number | null>(null);
+    const [resending, setResending] = useState<Disablement | null>(null);
+    const [confirmed, setConfirmed] = useState(false);
+    const [retryError, setRetryError] = useState<string | null>(null);
+    const act = (
+        url: string,
+        id: number,
+        data: Record<string, boolean> = {},
+    ) => {
+        setBusy(id);
+        router.post(url, data, {
+            preserveScroll: true,
+            onSuccess: () => setResending(null),
+            onError: (errors) =>
+                setRetryError(Object.values(errors)[0] ?? null),
+            onFinish: () => setBusy(null),
+        });
+    };
     const form = useForm({
         type: types[0]?.value ?? 'nfe',
         series: types[0]?.series ?? '1',
@@ -75,6 +116,30 @@ export default function FiscalDisablements({
                     />
                     <FiscalEnvironmentBadge environment={environment} />
                 </div>
+
+                <ul className="list-disc space-y-1 rounded-lg border bg-muted/30 p-4 pl-8 text-sm text-muted-foreground">
+                    <li>
+                        Só números <strong>abaixo da última nota</strong> da
+                        série: a numeração seguinte é usada pelas próximas
+                        emissões.
+                    </li>
+                    <li>
+                        Números de notas transmitidas não entram. Nota rejeitada
+                        deve ser corrigida e reenviada, porque mantém o número.
+                    </li>
+                    <li>
+                        Sem resposta do provedor, a solicitação é procurada na
+                        Spedy antes de qualquer reenvio. Só volta a ser enviada
+                        se não for localizada após {recheckMinutes} minutos e
+                        com a sua confirmação.
+                    </li>
+                </ul>
+
+                {pageErrors.disablement && resending === null && (
+                    <p className="rounded-lg border border-destructive/40 p-3 text-sm">
+                        {pageErrors.disablement}
+                    </p>
+                )}
 
                 {canRequest && (
                     <form
@@ -229,17 +294,30 @@ export default function FiscalDisablements({
                                 </tr>
                             )}
                             {disablements.map((item) => (
-                                <tr key={item.id} className="border-t align-top">
+                                <tr
+                                    key={item.id}
+                                    className="border-t align-top"
+                                >
                                     <td className="p-3">
                                         {item.type_label} · série {item.series}
-                                        {item.environment === 'homologation' && (
+                                        {item.year && (
+                                            <span className="block text-xs text-muted-foreground">
+                                                Ano {item.year}
+                                                {item.attempts > 1
+                                                    ? ` · ${item.attempts} envios`
+                                                    : ''}
+                                            </span>
+                                        )}
+                                        {item.environment ===
+                                            'homologation' && (
                                             <span className="block text-xs text-amber-700 dark:text-amber-400">
                                                 Homologação
                                             </span>
                                         )}
                                     </td>
                                     <td className="p-3 tabular-nums">
-                                        {item.initial_number === item.final_number
+                                        {item.initial_number ===
+                                        item.final_number
                                             ? item.initial_number
                                             : `${item.initial_number} a ${item.final_number}`}
                                     </td>
@@ -274,29 +352,54 @@ export default function FiscalDisablements({
                                             </span>
                                         )}
                                     </td>
-                                    <td className="p-3 text-right">
+                                    <td className="space-y-2 p-3 text-right">
+                                        {canRequest && item.can_check && (
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                disabled={busy === item.id}
+                                                onClick={() =>
+                                                    act(
+                                                        check.url(item.id),
+                                                        item.id,
+                                                    )
+                                                }
+                                            >
+                                                Consultar
+                                            </Button>
+                                        )}
                                         {canRequest && item.can_retry && (
                                             <Button
                                                 size="sm"
                                                 variant="outline"
-                                                disabled={retrying === item.id}
+                                                disabled={busy === item.id}
                                                 onClick={() => {
-                                                    setRetrying(item.id);
-                                                    router.post(
-                                                        retry.url(item.id),
-                                                        {},
-                                                        {
-                                                            preserveScroll: true,
-                                                            onFinish: () =>
-                                                                setRetrying(
-                                                                    null,
-                                                                ),
-                                                        },
-                                                    );
+                                                    setConfirmed(false);
+                                                    setRetryError(null);
+                                                    setResending(item);
                                                 }}
                                             >
                                                 Reenviar
                                             </Button>
+                                        )}
+                                        {canDownload && item.has_xml && (
+                                            <Button
+                                                size="sm"
+                                                variant="ghost"
+                                                asChild
+                                            >
+                                                <a href={download.url(item.id)}>
+                                                    XML
+                                                </a>
+                                            </Button>
+                                        )}
+                                        {item.checked_at && (
+                                            <span className="block text-xs text-muted-foreground">
+                                                Conferida{' '}
+                                                {formatDateTime(
+                                                    item.checked_at,
+                                                )}
+                                            </span>
                                         )}
                                     </td>
                                 </tr>
@@ -305,6 +408,71 @@ export default function FiscalDisablements({
                     </table>
                 </div>
             </div>
+
+            <Dialog
+                open={resending !== null}
+                onOpenChange={(open) => !open && setResending(null)}
+            >
+                <DialogContent>
+                    <DialogTitle>Reenviar inutilização</DialogTitle>
+                    <DialogDescription>
+                        {resending?.status === 'unconfirmed'
+                            ? 'A solicitação anterior ficou sem resposta. Antes de reenviar, ela é procurada na Spedy. Se já tiver sido registrada, nada é enviado de novo.'
+                            : 'A solicitação anterior foi recusada. Confira o motivo antes de enviar de novo.'}
+                    </DialogDescription>
+                    {resending && (
+                        <p className="text-sm">
+                            {resending.type_label} · série {resending.series} ·{' '}
+                            {resending.initial_number === resending.final_number
+                                ? `número ${resending.initial_number}`
+                                : `números ${resending.initial_number} a ${resending.final_number}`}
+                            {resending.message && (
+                                <span className="block text-muted-foreground">
+                                    {resending.message}
+                                </span>
+                            )}
+                        </p>
+                    )}
+                    <label className="flex items-start gap-2 text-sm">
+                        <input
+                            type="checkbox"
+                            className="mt-1"
+                            checked={confirmed}
+                            onChange={(event) =>
+                                setConfirmed(event.target.checked)
+                            }
+                        />
+                        Conferi o motivo e confirmo que nenhum número desta
+                        faixa foi usado por uma nota.
+                    </label>
+                    {retryError && (
+                        <p className="text-sm text-destructive">{retryError}</p>
+                    )}
+                    <DialogFooter className="gap-2">
+                        <DialogClose asChild>
+                            <Button type="button" variant="secondary">
+                                Voltar
+                            </Button>
+                        </DialogClose>
+                        <Button
+                            variant="destructive"
+                            disabled={
+                                !confirmed ||
+                                resending === null ||
+                                busy === resending.id
+                            }
+                            onClick={() =>
+                                resending &&
+                                act(retry.url(resending.id), resending.id, {
+                                    confirm: true,
+                                })
+                            }
+                        >
+                            Reenviar
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </>
     );
 }

@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers\Fiscal;
 
+use App\Modules\Core\Services\AuditService;
 use App\Modules\Fiscal\Enums\DocumentType;
 use App\Modules\Fiscal\Enums\FiscalPermission;
 use App\Modules\Fiscal\Models\FiscalNumberDisablement;
 use App\Modules\Fiscal\Services\FiscalDisablementService;
+use App\Modules\Fiscal\Services\FiscalFiles;
 use App\Modules\Fiscal\Services\FiscalModule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -32,6 +35,8 @@ class FiscalDisablementController extends FiscalController
             'environment' => $setting->environment,
             'maxRange' => FiscalDisablementService::MAX_RANGE,
             'canRequest' => $this->can($request, FiscalPermission::Cancel),
+            'canDownload' => $this->can($request, FiscalPermission::Download),
+            'recheckMinutes' => (int) config('fiscal.disablement_recheck_minutes', 15),
         ]);
     }
 
@@ -57,9 +62,38 @@ class FiscalDisablementController extends FiscalController
 
     public function retry(Request $request, FiscalNumberDisablement $disablement): RedirectResponse
     {
-        $this->notify($this->disablements->retry($disablement, $request->user()));
+        $validated = $request->validate(['confirm' => ['accepted']], ['confirm.accepted' => 'Confirme que conferiu o motivo e que a faixa continua sem uso antes de reenviar.']);
+        $this->notify($this->disablements->retry($disablement, $request->user(), (bool) $validated['confirm']));
 
         return to_route('fiscal.disablements.index');
+    }
+
+    /** Consulta a situação no provedor, sem reenviar. */
+    public function check(Request $request, FiscalNumberDisablement $disablement): RedirectResponse
+    {
+        $before = $disablement->status;
+        $disablement = $this->disablements->check($disablement, $request->user());
+
+        if ($disablement->status === $before && $disablement->status === FiscalNumberDisablement::UNCONFIRMED) {
+            $this->toast('Solicitação não localizada no provedor. Se continuar assim após o prazo, ela poderá ser reenviada com confirmação.', 'error');
+        } else {
+            $this->notify($disablement);
+        }
+
+        return to_route('fiscal.disablements.index');
+    }
+
+    public function download(Request $request, FiscalNumberDisablement $disablement, FiscalFiles $files, AuditService $audit): HttpResponse
+    {
+        $file = $files->readEvidence($disablement, 'xml');
+        $audit->record('fiscal.disablement_file_downloaded', $this->company($request), $request->user(), $disablement);
+
+        return response($file['contents'], 200, [
+            'Content-Type' => $file['mime'],
+            'Content-Disposition' => 'attachment; filename="'.$file['filename'].'"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     private function notify(FiscalNumberDisablement $disablement): void
@@ -68,7 +102,8 @@ class FiscalDisablementController extends FiscalController
 
         $this->toast(match ($disablement->status) {
             FiscalNumberDisablement::REGISTERED => "Inutilização homologada: {$disablement->type->shortLabel()} série {$disablement->series}, {$range}.",
-            FiscalNumberDisablement::PROCESSING => "Inutilização enviada ({$range}). A SEFAZ ainda está processando.",
+            FiscalNumberDisablement::PROCESSING => "Inutilização enviada ({$range}). A SEFAZ ainda está processando; a situação é consultada automaticamente.",
+            FiscalNumberDisablement::UNCONFIRMED => "Inutilização sem confirmação do provedor ({$range}). Ela será procurada no provedor antes de qualquer reenvio.",
             default => "Inutilização {$disablement->statusLabel()}: ".($disablement->message ?? 'sem detalhes do provedor.'),
         }, in_array($disablement->status, [FiscalNumberDisablement::REGISTERED, FiscalNumberDisablement::PROCESSING], true) ? 'success' : 'error');
     }

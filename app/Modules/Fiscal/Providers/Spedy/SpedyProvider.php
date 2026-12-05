@@ -22,8 +22,8 @@ use Illuminate\Support\Facades\DB;
  * consulta sem acionar a SEFAZ, cancelamento, XML/PDF, mapa de estados e webhook assinado (Standard Webhooks).
  *
  * Declara NFS-e, NF-e e NFC-e, conforme a documentação vigente; a cobertura de cada município e UF é da Spedy e
- * aparece como rejeição explícita quando não houver. Carta de correção (NF-e) e inutilização (NF-e e NFC-e) seguem a
- * referência da API; contingência não é declarada.
+ * aparece como rejeição explícita quando não houver. Carta de correção (NF-e) com evidência pelos eventos da nota e
+ * inutilização (NF-e e NFC-e) com consulta e XML homologado seguem a referência da API; contingência não é declarada.
  */
 class SpedyProvider implements FiscalProvider
 {
@@ -189,13 +189,75 @@ class SpedyProvider implements FiscalProvider
         $this->company($setting)->correctInvoice((string) $document->provider_reference, $letter);
     }
 
+    public function correctionEvents(FiscalSetting $setting, FiscalDocument $document): array
+    {
+        if ($document->type !== DocumentType::Nfe || blank($document->provider_reference)) {
+            return [];
+        }
+
+        $events = array_filter($this->company($setting)->invoiceEvents('nfe', (string) $document->provider_reference), fn (array $event): bool => ($event['type'] ?? null) === 'correctionLetter' && filled($event['id'] ?? null));
+
+        return array_values(array_map(fn (array $event): array => [
+            'id' => (string) $event['id'],
+            'date' => $this->date($event['date'] ?? null),
+            'protocol' => filled($event['protocol'] ?? null) ? mb_substr((string) $event['protocol'], 0, 60) : null,
+            'code' => filled($event['code'] ?? null) ? mb_substr((string) $event['code'], 0, 20) : null,
+            'message' => filled($event['message'] ?? null) ? mb_substr((string) $event['message'], 0, 1000) : null,
+            'has_xml' => ($event['hasXml'] ?? false) === true,
+        ], $events));
+    }
+
+    public function correctionFile(FiscalSetting $setting, FiscalDocument $document, string $eventId, string $format): string
+    {
+        return $this->company($setting)->correctionFile((string) $document->provider_reference, $eventId, $format);
+    }
+
     public function disableNumbers(FiscalSetting $setting, DocumentType $type, int $series, int $from, int $until, string $reason): array
+    {
+        $this->guardDisablementType($type);
+
+        return $this->disablement($this->company($setting)->disableNumbers($type->value, $series, $from, $until, $reason));
+    }
+
+    public function findDisablement(FiscalSetting $setting, DocumentType $type, string $reference): array
+    {
+        $this->guardDisablementType($type);
+
+        return $this->disablement($this->company($setting)->getDisablement($type->value, $reference));
+    }
+
+    public function searchDisablements(FiscalSetting $setting, DocumentType $type, CarbonImmutable $since): array
+    {
+        $this->guardDisablementType($type);
+        // Datas da Spedy no horário de São Paulo; a janela cobre o envio sem resposta e alguma folga.
+        $from = $since->setTimezone('America/Sao_Paulo')->subHour()->format('Y-m-d\TH:i:s');
+        $until = CarbonImmutable::now('America/Sao_Paulo')->addHour()->format('Y-m-d\TH:i:s');
+
+        return array_map(fn (array $item): array => $this->disablement($item), $this->company($setting)->listDisablements($type->value, $from, $until));
+    }
+
+    public function disablementXml(FiscalSetting $setting, DocumentType $type, string $reference): string
+    {
+        $this->guardDisablementType($type);
+
+        return $this->company($setting)->disablementXml($type->value, $reference);
+    }
+
+    private function guardDisablementType(DocumentType $type): void
     {
         if ($type === DocumentType::Nfse) {
             throw new FiscalProviderException('A NFS-e não tem inutilização de numeração.', 400);
         }
+    }
 
-        $result = $this->company($setting)->disableNumbers($type->value, $series, $from, $until, $reason);
+    /**
+     * `InvoiceDisablementResultDto` normalizado.
+     *
+     * @param  array<string, mixed>  $result
+     * @return array{reference: string|null, status: string, protocol: string|null, message: string|null, series: int|null, initial_number: int|null, final_number: int|null, environment: string|null}
+     */
+    private function disablement(array $result): array
+    {
         $status = (string) ($result['status'] ?? '');
         $code = trim((string) ($result['messageCode'] ?? ''));
         $text = trim((string) ($result['messageText'] ?? ''));
@@ -206,6 +268,10 @@ class SpedyProvider implements FiscalProvider
             'status' => in_array($status, ['inProcessing', 'registered', 'rejected', 'error'], true) ? $status : 'inProcessing',
             'protocol' => filled($result['protocolNumber'] ?? null) ? (string) $result['protocolNumber'] : null,
             'message' => $text === '' ? null : mb_substr(($code !== '' ? "[{$code}] " : '').$text, 0, 1000),
+            'series' => is_numeric($result['series'] ?? null) ? (int) $result['series'] : null,
+            'initial_number' => is_numeric($result['initialNumber'] ?? null) ? (int) $result['initialNumber'] : null,
+            'final_number' => is_numeric($result['finalNumber'] ?? null) ? (int) $result['finalNumber'] : null,
+            'environment' => is_string($result['environment'] ?? null) ? $result['environment'] : null,
         ];
     }
 
@@ -280,6 +346,7 @@ class SpedyProvider implements FiscalProvider
             issuerTaxNumber: preg_replace('/\D+/', '', (string) data_get($invoice, 'company.federalTaxNumber')) ?: null,
             summary: array_filter([
                 'id' => $invoice['id'] ?? null,
+                'integrationId' => $invoice['integrationId'] ?? null,
                 'status' => $invoice['status'] ?? null,
                 'model' => $invoice['model'] ?? null,
                 'environmentType' => $invoice['environmentType'] ?? null,

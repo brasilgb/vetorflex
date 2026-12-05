@@ -2,6 +2,8 @@
 
 use App\Modules\Commercial\Services\TrialService;
 use App\Modules\Finance\Services\FinanceRecurrenceService;
+use App\Modules\Fiscal\Services\FiscalCorrectionService;
+use App\Modules\Fiscal\Services\FiscalDisablementService;
 use App\Modules\Fiscal\Services\FiscalDocumentService;
 use App\Modules\Payments\Services\WebhookService;
 use App\Modules\Products\Models\ProductImport;
@@ -54,10 +56,14 @@ Artisan::command('payments:reconcile', function (WebhookService $webhooks) {
 
 Schedule::command('payments:reconcile')->everyFifteenMinutes()->withoutOverlapping();
 
-Artisan::command('fiscal:reconcile', function (FiscalDocumentService $documents) {
+Artisan::command('fiscal:reconcile', function (FiscalDocumentService $documents, FiscalCorrectionService $corrections, FiscalDisablementService $disablements) {
     $result = $documents->reconcile();
     $this->info("Documentos fiscais consultados: {$result['checked']}; atualizados: {$result['changed']}; recolocados na fila: {$result['requeued']}.");
-})->purpose('Consulta o provedor fiscal para documentos pendentes e recoloca na fila os que ficaram aguardando');
+    $result = $corrections->reconcile();
+    $this->info("Cartas de correção conferidas: {$result['checked']}; registradas: {$result['registered']}.");
+    $result = $disablements->reconcile();
+    $this->info("Inutilizações consultadas: {$result['checked']}; atualizadas: {$result['changed']}.");
+})->purpose('Consulta o provedor fiscal para documentos, cartas de correção e inutilizações pendentes');
 
 Schedule::command('fiscal:reconcile')->everyFiveMinutes()->withoutOverlapping();
 

@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\Route;
 | Rotas do módulo Documentos Fiscais (`fiscal`). Toda rota exige o módulo habilitado e `fiscal.view`; as operações
 | exigem, além disso, a permissão individual. A empresa vem sempre do contexto do usuário, nunca da requisição.
 */
+// Link do e-mail de confirmação do responsável: assinado, do próprio usuário conectado, sem depender da empresa ativa.
+Route::get('fiscal/responsible/verify/{user}/{hash}', [FiscalSettingsController::class, 'verifyResponsible'])->middleware(['signed', 'throttle:6,1'])->name('fiscal.responsible.verify');
+
 Route::prefix('fiscal')->name('fiscal.')->middleware(['tenant', 'tenant.records', 'module.permission:fiscal,fiscal.view'])->group(function (): void {
     $permission = fn (string $ability): string => "module.permission:fiscal,fiscal.{$ability}";
 
@@ -34,12 +37,16 @@ Route::prefix('fiscal')->name('fiscal.')->middleware(['tenant', 'tenant.records'
     Route::post('documents/{document}/issue', [FiscalDocumentController::class, 'issue'])->middleware($permission('issue'))->name('documents.issue');
     Route::post('documents/{document}/refresh', [FiscalDocumentController::class, 'refresh'])->name('documents.refresh');
     Route::post('documents/{document}/cancel', [FiscalDocumentController::class, 'cancel'])->middleware($permission('cancel'))->name('documents.cancel');
-    Route::post('documents/{document}/correction', [FiscalDocumentController::class, 'correct'])->middleware($permission('issue'))->name('documents.correct');
+    Route::post('documents/{document}/correction', [FiscalDocumentController::class, 'correct'])->middleware([$permission('issue'), 'throttle:20,1'])->name('documents.correct');
+    Route::post('documents/{document}/corrections/check', [FiscalDocumentController::class, 'checkCorrections'])->middleware([$permission('issue'), 'throttle:20,1'])->name('documents.corrections.check');
+    Route::get('documents/{document}/corrections/{correction}/{format}', [FiscalDocumentController::class, 'correctionFile'])->middleware($permission('download'))->whereIn('format', ['xml', 'pdf'])->name('documents.corrections.download');
     Route::get('documents/{document}/files/{format}', [FiscalDocumentController::class, 'download'])->middleware($permission('download'))->whereIn('format', ['xml', 'pdf'])->name('documents.download');
 
     Route::get('disablements', [FiscalDisablementController::class, 'index'])->name('disablements.index');
+    Route::get('disablements/{disablement}/xml', [FiscalDisablementController::class, 'download'])->middleware($permission('download'))->name('disablements.download');
     Route::middleware($permission('cancel'))->group(function (): void {
         Route::post('disablements', [FiscalDisablementController::class, 'store'])->middleware('throttle:20,1')->name('disablements.store');
+        Route::post('disablements/{disablement}/check', [FiscalDisablementController::class, 'check'])->middleware('throttle:30,1')->name('disablements.check');
         Route::post('disablements/{disablement}/retry', [FiscalDisablementController::class, 'retry'])->middleware('throttle:20,1')->name('disablements.retry');
     });
 
@@ -57,5 +64,6 @@ Route::prefix('fiscal')->name('fiscal.')->middleware(['tenant', 'tenant.records'
         Route::post('settings/confirm', [FiscalSettingsController::class, 'confirm'])->name('settings.confirm');
         Route::post('settings/register', [FiscalSettingsController::class, 'register'])->name('settings.register');
         Route::post('settings/certificate', [FiscalSettingsController::class, 'certificate'])->name('settings.certificate');
+        Route::post('settings/responsible', [FiscalSettingsController::class, 'responsible'])->middleware('throttle:6,1')->name('settings.responsible');
     });
 });
