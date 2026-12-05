@@ -46,6 +46,7 @@ class FiscalDashboardController extends FiscalController
                 'settings' => $this->can($request, FiscalPermission::ManageSettings),
                 'reprocess' => $this->can($request, FiscalPermission::Reprocess),
                 'reports' => $this->can($request, FiscalPermission::ViewReports),
+                'disablements' => $this->can($request, FiscalPermission::Cancel),
             ],
         ]);
     }

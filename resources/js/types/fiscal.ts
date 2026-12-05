@@ -89,6 +89,9 @@ export type FiscalDocumentDetail = FiscalDocument & {
     submitted_at: string | null;
     cancelled_at: string | null;
     cancel_reason: string | null;
+    correction_letter: string | null;
+    correction_count: number;
+    corrected_at: string | null;
     xml_sha256: string | null;
     pdf_sha256: string | null;
     created_by_name: string | null;

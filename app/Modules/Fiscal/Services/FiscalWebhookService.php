@@ -96,7 +96,8 @@ class FiscalWebhookService
         $event->increment('attempts');
 
         try {
-            $this->documents->refresh($document);
+            // Falha do provedor é relançada: a fila tenta de novo e, esgotadas as tentativas, a notificação fica com falha.
+            $this->documents->refresh($document, strict: true);
         } catch (Throwable $exception) {
             $event->update(['status' => self::FAILED, 'error' => Str::limit($exception->getMessage(), 490)]);
 

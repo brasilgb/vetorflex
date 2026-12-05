@@ -1,5 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import ConfirmButton from '@/components/confirm-button';
+import CorrectionLetterDialog from '@/components/fiscal/correction-letter-dialog';
 import { fiscalBreadcrumb } from '@/components/fiscal/fiscal-nav';
 import {
     FiscalEnvironmentBadge,
@@ -13,6 +14,7 @@ import { useTenant } from '@/hooks/use-tenant';
 import { formatMoney } from '@/lib/decimal';
 import {
     cancel,
+    correct,
     destroy,
     download,
     edit,
@@ -37,6 +39,7 @@ export default function FiscalDocumentShow({
         issue: boolean;
         refresh: boolean;
         cancel: boolean;
+        correct: boolean;
         download: boolean;
         xml: boolean;
         pdf: boolean;
@@ -127,6 +130,13 @@ export default function FiscalDocumentShow({
                                     ? 'Chave copiada'
                                     : 'Copiar chave de acesso'}
                             </Button>
+                        )}
+                        {abilities.correct && (
+                            <CorrectionLetterDialog
+                                url={correct.url(document.id)}
+                                previous={document.correction_letter}
+                                count={document.correction_count}
+                            />
                         )}
                         {abilities.cancel && (
                             <ReasonDialog
@@ -245,6 +255,25 @@ export default function FiscalDocumentShow({
                     <p className="text-sm">
                         Justificativa do cancelamento: {document.cancel_reason}
                     </p>
+                )}
+
+                {document.correction_letter && (
+                    <section
+                        aria-label="Carta de correção"
+                        className="space-y-1 rounded-lg border p-3 text-sm"
+                    >
+                        <h3 className="font-medium">
+                            Carta de correção vigente (nº{' '}
+                            {document.correction_count}
+                            {document.corrected_at
+                                ? `, ${formatDateTime(document.corrected_at)}`
+                                : ''}
+                            )
+                        </h3>
+                        <p className="whitespace-pre-line text-muted-foreground">
+                            {document.correction_letter}
+                        </p>
+                    </section>
                 )}
 
                 <section aria-label="Itens" className="space-y-2">

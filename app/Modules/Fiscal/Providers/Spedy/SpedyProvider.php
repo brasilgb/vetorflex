@@ -22,7 +22,8 @@ use Illuminate\Support\Facades\DB;
  * consulta sem acionar a SEFAZ, cancelamento, XML/PDF, mapa de estados e webhook assinado (Standard Webhooks).
  *
  * Declara NFS-e, NF-e e NFC-e, conforme a documentação vigente; a cobertura de cada município e UF é da Spedy e
- * aparece como rejeição explícita quando não houver. Contingência e carta de correção não são declaradas.
+ * aparece como rejeição explícita quando não houver. Carta de correção (NF-e) e inutilização (NF-e e NFC-e) seguem a
+ * referência da API; contingência não é declarada.
  */
 class SpedyProvider implements FiscalProvider
 {
@@ -66,6 +67,8 @@ class SpedyProvider implements FiscalProvider
             webhooks: true,
             issuerRegistration: true,
             certificateUpload: true,
+            correctionLetter: true,
+            disablement: true,
         );
     }
 
@@ -175,6 +178,35 @@ class SpedyProvider implements FiscalProvider
     public function cancel(FiscalSetting $setting, FiscalDocument $document, string $reason): ProviderDocument
     {
         return $this->toDocument($this->company($setting)->cancelInvoice($document->type->value, (string) $document->provider_reference, $reason));
+    }
+
+    public function correct(FiscalSetting $setting, FiscalDocument $document, string $letter): void
+    {
+        if ($document->type !== DocumentType::Nfe || blank($document->provider_reference)) {
+            throw new FiscalProviderException('A carta de correção só existe para NF-e autorizada.', 400);
+        }
+
+        $this->company($setting)->correctInvoice((string) $document->provider_reference, $letter);
+    }
+
+    public function disableNumbers(FiscalSetting $setting, DocumentType $type, int $series, int $from, int $until, string $reason): array
+    {
+        if ($type === DocumentType::Nfse) {
+            throw new FiscalProviderException('A NFS-e não tem inutilização de numeração.', 400);
+        }
+
+        $result = $this->company($setting)->disableNumbers($type->value, $series, $from, $until, $reason);
+        $status = (string) ($result['status'] ?? '');
+        $code = trim((string) ($result['messageCode'] ?? ''));
+        $text = trim((string) ($result['messageText'] ?? ''));
+
+        return [
+            'reference' => isset($result['id']) ? (string) $result['id'] : null,
+            // Sem situação na resposta, nada é presumido: fica em processamento até a confirmação.
+            'status' => in_array($status, ['inProcessing', 'registered', 'rejected', 'error'], true) ? $status : 'inProcessing',
+            'protocol' => filled($result['protocolNumber'] ?? null) ? (string) $result['protocolNumber'] : null,
+            'message' => $text === '' ? null : mb_substr(($code !== '' ? "[{$code}] " : '').$text, 0, 1000),
+        ];
     }
 
     public function download(FiscalSetting $setting, FiscalDocument $document, string $format): string

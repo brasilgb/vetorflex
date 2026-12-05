@@ -142,13 +142,35 @@ class SpedyClient
         $result = $this->handle(fn () => $this->request()->get(self::modelPath($model), ['integrationId' => $integrationId, 'pageSize' => 1]), self::modelPath($model));
         $invoice = $result['items'][0] ?? null;
 
-        return is_array($invoice) && ($invoice['integrationId'] ?? $integrationId) === $integrationId ? $invoice : null;
+        // Somente a nota com o mesmo identificador: um item sem o campo (ou um filtro ignorado pela API) nunca é
+        // confundido com o documento, o que aplicaria a situação e o número de outra nota.
+        return is_array($invoice) && ($invoice['integrationId'] ?? null) === $integrationId ? $invoice : null;
     }
 
     /** @return array<string, mixed> */
     public function cancelInvoice(string $model, string $invoiceId, string $reason): array
     {
         return $this->send('delete', self::modelPath($model)."/{$invoiceId}", ['reason' => $reason]);
+    }
+
+    /**
+     * Carta de correção da NF-e (`POST /product-invoices/{id}/corrections`). A resposta documentada só ecoa a carta.
+     *
+     * @return array<string, mixed>
+     */
+    public function correctInvoice(string $invoiceId, string $letter): array
+    {
+        return $this->send('post', self::modelPath('nfe')."/{$invoiceId}/corrections", ['letter' => $letter]);
+    }
+
+    /**
+     * Inutilização de numeração (`POST /{product|consumer}-invoices/disablements`, `InvoiceDisablementResultDto`).
+     *
+     * @return array<string, mixed>
+     */
+    public function disableNumbers(string $model, int $series, int $from, int $until, string $reason): array
+    {
+        return $this->send('post', self::modelPath($model).'/disablements', ['series' => $series, 'initialNumber' => $from, 'finalNumber' => $until, 'reason' => $reason]);
     }
 
     public function downloadInvoiceFile(string $model, string $invoiceId, string $format): string

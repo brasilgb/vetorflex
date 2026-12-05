@@ -6,6 +6,7 @@ use App\Modules\Core\Bi\BiContext;
 use App\Modules\Core\Bi\BiProvider;
 use App\Modules\Core\Bi\BiSection;
 use App\Modules\Core\Bi\BiSeries;
+use App\Modules\Fiscal\Enums\DocumentType;
 use App\Modules\Fiscal\Enums\FiscalPermission;
 use App\Modules\Fiscal\Enums\FiscalStatus;
 use App\Modules\Fiscal\Services\FiscalQueries;
@@ -56,6 +57,8 @@ class FiscalBiProvider implements BiProvider
         $section
             ->metric('authorized_count', 'Documentos autorizados', $current['authorized_count'], $previous['authorized_count'], href: '/fiscal/documents?status=authorized', highlight: true)
             ->metric('authorized_total', 'Valor autorizado', $current['authorized_total'], $previous['authorized_total'], 'money', 'neutral', '/fiscal/documents?status=authorized', highlight: true)
+            ->metric('submitted_count', 'Documentos transmitidos', $current['submitted_count'], $previous['submitted_count'], href: '/fiscal/documents')
+            ->metric('cancelled_count', 'Cancelados no período', $current['cancelled_count'], $previous['cancelled_count'], direction: 'down', href: '/fiscal/documents?status=cancelled')
             ->metric('pending', 'Em processamento', $current['pending'], direction: 'down', href: '/fiscal/documents')
             ->metric('rejected', 'Rejeitados ou denegados', $current['rejected'], direction: 'down', href: '/fiscal/documents?status=rejected')
             ->series('authorized', 'Valor autorizado', $period, BiSeries::sum($authorized(), 'issued_at', 'total', $period, timestamp: true), BiSeries::sum($authorized(), 'issued_at', 'total', $period, true, true))
@@ -63,7 +66,12 @@ class FiscalBiProvider implements BiProvider
                 fn (string $status, int $count): array => ['label' => FiscalStatus::tryFrom($status)?->label() ?? $status, 'detail' => null, 'value' => $count, 'href' => "/fiscal/documents?status={$status}"],
                 array_keys($current['by_status']),
                 array_values($current['by_status']),
-            ), 'number', 'bars', hint: 'Situação atual de todos os documentos da empresa.');
+            ), 'number', 'bars', hint: 'Situação atual de todos os documentos da empresa.')
+            ->ranking('authorized_by_type', 'Valor autorizado por tipo', array_map(
+                fn (string $type, array $row): array => ['label' => DocumentType::tryFrom($type)?->shortLabel() ?? $type, 'detail' => "{$row['count']} documento(s)", 'value' => $row['total'], 'href' => "/fiscal/documents?status=authorized&type={$type}"],
+                array_keys($current['authorized_by_type']),
+                array_values($current['authorized_by_type']),
+            ), 'money', 'bars', hint: 'Documentos autorizados no período, por tipo.');
 
         if ($current['rejected'] > 0) {
             $section->alert('danger', "{$current['rejected']} documento(s) fiscal(is) rejeitado(s) ou denegado(s) precisam de correção.", '/fiscal/documents?status=rejected');

@@ -4,6 +4,7 @@ namespace App\Modules\Fiscal\Providers;
 
 use App\Modules\Fiscal\Data\FiscalCapabilities;
 use App\Modules\Fiscal\Data\ProviderDocument;
+use App\Modules\Fiscal\Enums\DocumentType;
 use App\Modules\Fiscal\Models\FiscalDocument;
 use App\Modules\Fiscal\Models\FiscalSetting;
 use Carbon\CarbonImmutable;
@@ -46,6 +47,16 @@ interface FiscalProvider
     public function find(FiscalSetting $setting, FiscalDocument $document): ?ProviderDocument;
 
     public function cancel(FiscalSetting $setting, FiscalDocument $document, string $reason): ProviderDocument;
+
+    /** Carta de correção (somente NF-e autorizada). A SEFAZ considera apenas a mais recente, que substitui as demais. */
+    public function correct(FiscalSetting $setting, FiscalDocument $document, string $letter): void;
+
+    /**
+     * Inutilização de uma faixa de numeração da NF-e ou da NFC-e.
+     *
+     * @return array{reference: string|null, status: string, protocol: string|null, message: string|null}
+     */
+    public function disableNumbers(FiscalSetting $setting, DocumentType $type, int $series, int $from, int $until, string $reason): array;
 
     public function download(FiscalSetting $setting, FiscalDocument $document, string $format): string;
 

@@ -48,6 +48,9 @@ use LogicException;
  * @property CarbonImmutable|null $submitted_at
  * @property CarbonImmutable|null $cancelled_at
  * @property string|null $cancel_reason
+ * @property string|null $correction_letter
+ * @property int $correction_count
+ * @property CarbonImmutable|null $corrected_at
  * @property string|null $error_message
  * @property string|null $xml_path
  * @property string|null $pdf_path
@@ -68,7 +71,7 @@ class FiscalDocument extends Model
         'company_id', 'local_number', 'type', 'status', 'origin', 'origin_type', 'origin_id', 'origin_label', 'provider', 'environment', 'integration_id',
         'receiver_party_id', 'receiver', 'items', 'tax_data', 'description', 'notes', 'payment_method', 'items_total', 'discount_total', 'total',
         'provider_reference', 'provider_status', 'number', 'series', 'access_key', 'authorization_protocol', 'issued_at', 'submitted_at', 'cancelled_at',
-        'cancel_reason', 'error_message', 'xml_path', 'pdf_path', 'xml_sha256', 'pdf_sha256', 'request_summary', 'response_summary', 'idempotency_key',
+        'cancel_reason', 'correction_letter', 'correction_count', 'corrected_at', 'error_message', 'xml_path', 'pdf_path', 'xml_sha256', 'pdf_sha256', 'request_summary', 'response_summary', 'idempotency_key',
         'created_by', 'created_by_name',
     ];
 
@@ -96,6 +99,8 @@ class FiscalDocument extends Model
             'issued_at' => 'datetime',
             'submitted_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'corrected_at' => 'datetime',
+            'correction_count' => 'integer',
             'request_summary' => 'array',
             'response_summary' => 'array',
         ];

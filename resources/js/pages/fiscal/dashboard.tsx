@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { useTenant } from '@/hooks/use-tenant';
 import { formatMoney } from '@/lib/decimal';
 import { dashboard, reconcile, settings } from '@/routes/fiscal';
+import { index as disablements } from '@/routes/fiscal/disablements';
 import { create, index, show } from '@/routes/fiscal/documents';
 import { index as reports } from '@/routes/fiscal/reports';
 import { reprocess } from '@/routes/fiscal/webhook-events';
@@ -46,6 +47,7 @@ export default function FiscalDashboard({
         settings: boolean;
         reprocess: boolean;
         reports: boolean;
+        disablements: boolean;
     };
 }) {
     const { formatDateTime } = useTenant();
@@ -81,6 +83,13 @@ export default function FiscalDashboard({
                         {abilities.reports && (
                             <Button variant="outline" asChild>
                                 <Link href={reports()}>Relatórios</Link>
+                            </Button>
+                        )}
+                        {abilities.disablements && (
+                            <Button variant="outline" asChild>
+                                <Link href={disablements()}>
+                                    Inutilizar numeração
+                                </Link>
                             </Button>
                         )}
                         {abilities.create && (

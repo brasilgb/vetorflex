@@ -29,7 +29,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Central de documentos fiscais: listagem com filtros, rascunho (avulso ou de uma origem), edição, pré-visualização,
- * emissão, consulta ao provedor, cancelamento, XML/PDF protegidos e exportação CSV.
+ * emissão, consulta ao provedor, cancelamento, carta de correção, XML/PDF protegidos e exportação CSV.
  */
 class FiscalDocumentController extends FiscalController
 {
@@ -101,6 +101,7 @@ class FiscalDocumentController extends FiscalController
                 'issue' => ($document->status->isEditable() || $document->status === FiscalStatus::CommunicationFailure) && $this->can($request, FiscalPermission::Issue),
                 'refresh' => $document->submitted_at !== null && $capabilities?->query === true && ($pending || $this->can($request, FiscalPermission::Reprocess)),
                 'cancel' => $document->status === FiscalStatus::Authorized && $capabilities?->cancel === true && $this->can($request, FiscalPermission::Cancel),
+                'correct' => $document->type === DocumentType::Nfe && $document->status === FiscalStatus::Authorized && $document->correction_count < 20 && $capabilities?->correctionLetter === true && $this->can($request, FiscalPermission::Issue),
                 'download' => $document->hasFiles() && $this->can($request, FiscalPermission::Download),
                 'xml' => $capabilities?->xml === true,
                 'pdf' => $capabilities?->pdf === true,
@@ -166,6 +167,15 @@ class FiscalDocumentController extends FiscalController
         $validated = $request->validate(['reason' => ['required', 'string', 'min:15', 'max:255']], ['reason.required' => 'Informe a justificativa do cancelamento.', 'reason.min' => 'A justificativa deve ter ao menos 15 caracteres.']);
         $document = $this->documents->cancel($document, $request->user(), $validated['reason']);
         $this->toast($document->status === FiscalStatus::Cancelled ? 'Cancelamento homologado.' : 'Cancelamento solicitado. A confirmação é atualizada automaticamente.');
+
+        return back();
+    }
+
+    public function correct(Request $request, FiscalDocument $document): RedirectResponse
+    {
+        $validated = $request->validate(['letter' => ['required', 'string', 'min:15', 'max:1000']], ['letter.required' => 'Escreva a carta de correção.', 'letter.min' => 'A carta de correção deve ter ao menos 15 caracteres.', 'letter.max' => 'A carta de correção aceita até 1.000 caracteres.']);
+        $document = $this->documents->correct($document, $request->user(), $validated['letter']);
+        $this->toast("Carta de correção nº {$document->correction_count} enviada. Ela substitui as anteriores.");
 
         return back();
     }

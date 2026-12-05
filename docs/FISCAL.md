@@ -9,8 +9,8 @@ Central de NFS-e, NF-e e NFC-e da empresa, emitidas por um provedor fiscal liber
 - Contrato `App\Modules\Fiscal\Providers\FiscalProvider`, com capacidades declaradas (`FiscalCapabilities`). Os módulos comerciais nunca dependem de um provedor específico.
 - `FiscalProviderRegistry` reúne os provedores implementados. A disponibilidade e os tipos liberados (`fiscal_providers`) são decididos pelo RootAdmin, e o tipo também precisa estar implementado pelo provedor.
 - Implementado: **Spedy** (API v1), adaptado da integração em produção do VetorOS (ver `OMNICHANNEL-10.md`).
-    - Declara NFS-e, NF-e e NFC-e, consulta, cancelamento, XML, PDF, webhooks, cadastro do emitente e envio de certificado.
-    - Não declara contingência nem carta de correção. Uma nota em contingência no provedor aparece como "Processando" até a autorização.
+    - Declara NFS-e, NF-e e NFC-e, consulta, cancelamento, XML, PDF, webhooks, cadastro do emitente, envio de certificado, carta de correção (NF-e) e inutilização de numeração (NF-e e NFC-e).
+    - Não declara contingência. Uma nota em contingência no provedor aparece como "Processando" até a autorização.
     - A cobertura de cada município e UF é da Spedy. Quando não há cobertura, o documento volta como rejeição explícita; nada é presumido.
 
 ### Conta da plataforma e da empresa
@@ -71,6 +71,11 @@ Nenhum código fiscal é preenchido por aproximação.
     - Recusado: volta a "Autorizado", com histórico.
     - Sem resposta: fica "Cancelamento solicitado" até a consulta.
 8. **Arquivos**: autorizados e cancelados têm XML e PDF gravados pelo job `StoreFiscalDocumentFiles`, com 5 tentativas espaçadas.
+9. **Carta de correção** (somente NF-e autorizada, permissão `fiscal.issue`): `POST /product-invoices/{id}/corrections` com `letter` (15 a 1.000 caracteres).
+    - A SEFAZ considera só a carta mais recente, até 20 por nota. A tela já vem com a carta anterior, para que a nova reúna todas as correções.
+    - Não corrige valores, impostos, quantidades, destinatário nem data de emissão (Convênio SINIEF s/nº de 1970, art. 7º, § 1º-A).
+    - Uma carta por vez por nota (trava). Recusa ou falta de resposta ficam no histórico e não alteram a nota; sem resposta, a orientação é conferir o XML antes de reenviar.
+    - Aceita: grava texto, sequência e data no documento e busca de novo XML e PDF.
 
 ### Estados
 
@@ -81,6 +86,20 @@ Rascunho, Aguardando processamento, Processando, Autorizado, Rejeitado, Denegado
 - Homologação é sempre sinalizada como "sem validade fiscal".
 - Documentos transmitidos não podem ser excluídos (trava no modelo). Só um rascunho nunca transmitido pode ser excluído.
 - O histórico (`fiscal_document_events`) é imutável.
+
+## Inutilização de numeração
+
+Tela "Inutilizar numeração" (`/fiscal/disablements`). O histórico fica visível com `fiscal.view`; solicitar e reenviar exigem `fiscal.cancel`.
+
+- **Uso**: números de NF-e ou NFC-e pulados que nunca serão usados. A NFS-e não tem inutilização.
+- **Envio**: `POST /{product|consumer}-invoices/disablements` com `series`, `initialNumber`, `finalNumber` e `reason` (15 a 255 caracteres).
+- **Proteções**:
+    - faixa de no máximo 1.000 números, para evitar engano (a SEFAZ não desfaz a inutilização);
+    - recusa faixas com número já usado por documento da empresa no mesmo tipo e série;
+    - recusa sobreposição com outra inutilização homologada, em processamento ou sem confirmação;
+    - uma solicitação por série de cada vez (trava) e `idempotency_key` no formulário.
+- **Situações**: Homologada (`registered`, com protocolo), Em processamento (`inProcessing`), Rejeitada (`rejected`, com o motivo), Erro no provedor (`error`) e Sem confirmação (sem resposta). As três últimas podem ser reenviadas com a mesma faixa.
+- O registro é permanente e não altera documentos, vendas, estoque ou financeiro.
 
 ## Webhooks e conciliação
 
@@ -94,6 +113,7 @@ Rascunho, Aguardando processamento, Processando, Autorizado, Rejeitado, Denegado
     - cada evento é gravado uma vez por `webhook-id`;
     - um CNPJ do emitente diferente do cadastro da empresa faz o evento ser ignorado.
 - **Processamento** (`ProcessFiscalWebhook`): a situação aplicada vem sempre de nova consulta ao provedor com a chave da empresa dona do documento. O conteúdo da notificação nunca é aplicado diretamente.
+    - Se o provedor não responder, a notificação fica "com falha" e a fila tenta de novo (5 tentativas espaçadas). Ela não é dada como processada.
 - **Registro**: o webhook (`invoice.status_changed`) e o segredo são registrados pelo RootAdmin, que guarda o segredo criptografado.
 - **Conciliação**: `fiscal:reconcile`, a cada 5 minutos.
     - Consulta documentos pendentes sem atualização há mais de 2 minutos.
@@ -138,8 +158,8 @@ Rascunho, Aguardando processamento, Processando, Autorizado, Rejeitado, Denegado
 | `fiscal.view`            | Painel, central e itens                              |
 | `fiscal.create_draft`    | Criar rascunhos                                      |
 | `fiscal.edit`            | Editar ou excluir rascunhos e dados fiscais de itens |
-| `fiscal.issue`           | Transmitir                                           |
-| `fiscal.cancel`          | Cancelar                                             |
+| `fiscal.issue`           | Transmitir e enviar carta de correção                |
+| `fiscal.cancel`          | Cancelar e inutilizar numeração                      |
 | `fiscal.download`        | Baixar XML e PDF                                     |
 | `fiscal.export`          | CSV da central e do relatório                        |
 | `fiscal.manage_settings` | Configuração, cadastro no provedor e certificado     |
@@ -202,3 +222,18 @@ Documentação da Spedy relida em 28/11/2026. Nenhuma emissão real foi feita.
     - "Homologação" usa a autoridade fiscal sem validade;
     - uma nota aprovada em simulação ainda pode ser rejeitada em produção.
 - **Workers e agendador**: a transmissão, os arquivos e os webhooks dependem de `queue:work`; a conciliação, de `schedule:run` (ver `DEPLOYMENT.md`).
+
+## Verificações da VETORFLEX-FISCAL-01
+
+Documentação da Spedy relida em 05/12/2026 (`docs.spedy.com.br`, referência da API e guias). Nenhuma emissão real foi feita. Detalhes em `VETORFLEX-FISCAL-01.md`.
+
+- **Confirmados**:
+    - filtro `integrationId` na listagem dos três modelos, e o campo `integrationId` em cada item;
+    - novo `POST` com o mesmo `integrationId` atualiza a nota enquanto ela não estiver autorizada, denegada ou cancelada;
+    - carta de correção (`/product-invoices/{id}/corrections`, corpo `letter`) e inutilização (`/{product|consumer}-invoices/disablements`, resposta `InvoiceDisablementResultDto`);
+    - limite de 60 requisições por minuto e 5 por segundo por chave (429 com `x-rate-limit-*`);
+    - `payments[].method` não tem campo de descrição: `other` segue sem `xPag`.
+- **Divergências na própria documentação** (validar na homologação):
+    - a inutilização aparece no singular (`/disablement`) nos guias e no plural (`/disablements`) na referência; o VetorFlex segue a referência;
+    - a resposta da carta de correção, pela referência, só ecoa a carta (sem `eventId`), embora o guia diga que o `eventId` é retornado.
+- **Não documentados**: corpo de erro de 400, consulta posterior de uma inutilização e obrigatoriedade de IBS/CBS na NF-e em 2026.

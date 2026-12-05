@@ -30,7 +30,19 @@ class SimulatedSpedy
     /** Resultado do próximo cancelamento: `canceled`, `refused` ou `timeout`. */
     public string $nextCancel = 'canceled';
 
+    /** Resultado da próxima carta de correção: `accepted`, `refused` ou `timeout`. */
+    public string $nextCorrection = 'accepted';
+
+    /** Resultado da próxima inutilização: `registered`, `inProcessing`, `rejected` ou `timeout`. */
+    public string $nextDisablement = 'registered';
+
+    /** @var list<array<string, mixed>> Corpos das cartas de correção e das inutilizações recebidas. */
+    public array $requests = [];
+
     public string $issuerCnpj = '';
+
+    /** Provedor fora do ar: toda chamada responde 503. */
+    public bool $unavailable = false;
 
     private int $number = 1000;
 
@@ -56,6 +68,10 @@ class SimulatedSpedy
         $method = $request->method();
         $this->calls[] = "{$method} {$path}";
 
+        if ($this->unavailable) {
+            return Http::response(['message' => 'Indisponível (simulado).'], 503);
+        }
+
         if ($path === '/companies' && $method === 'GET') {
             return Http::response(['items' => [], 'totalCount' => 0, 'pageCount' => 0, 'pageSize' => 100, 'hasNext' => false]);
         }
@@ -80,6 +96,36 @@ class SimulatedSpedy
 
         if ($path === '/webhooks/secret') {
             return Http::response(['secret' => 'whsec_'.base64_encode('segredo-simulado-de-webhook-32b!'), 'createdAt' => now()->toIso8601String()]);
+        }
+
+        if (preg_match('#^/product-invoices/([^/]+)/corrections$#', $path, $match) && $method === 'POST') {
+            $this->requests[] = ['correction' => $match[1], ...$request->data()];
+            $outcome = $this->nextCorrection;
+            $this->nextCorrection = 'accepted';
+
+            return match ($outcome) {
+                'refused' => Http::response(['message' => 'Carta de correção não aceita para esta nota (simulado).'], 400),
+                'timeout' => throw new ConnectionException('Tempo esgotado (simulado).'),
+                default => isset($this->invoices[$match[1]]) ? Http::response(['letter' => $request->data()['letter'] ?? null]) : Http::response(['message' => 'Nota não encontrada.'], 404),
+            };
+        }
+
+        if (preg_match('#^/(product-invoices|consumer-invoices)/disablements$#', $path) && $method === 'POST') {
+            $data = $request->data();
+            $this->requests[] = ['disablement' => $path, ...$data];
+            $outcome = $this->nextDisablement;
+            $this->nextDisablement = 'registered';
+
+            if ($outcome === 'timeout') {
+                throw new ConnectionException('Tempo esgotado (simulado).');
+            }
+
+            return Http::response([
+                'id' => (string) Str::uuid(), 'identifier' => 'ID-DEMO', 'date' => now()->format('Y-m-d\TH:i:s'), 'series' => $data['series'] ?? null,
+                'initialNumber' => $data['initialNumber'] ?? null, 'finalNumber' => $data['finalNumber'] ?? null, 'reason' => $data['reason'] ?? null,
+                'protocolNumber' => $outcome === 'registered' ? 'DEMO'.random_int(100000, 999999) : null, 'status' => $outcome, 'environment' => 'development',
+                'messageCode' => $outcome === 'rejected' ? '241' : '102', 'messageText' => $outcome === 'rejected' ? 'Um número da faixa já foi utilizado (simulado).' : 'Inutilização de número homologado (simulado).',
+            ]);
         }
 
         if (! preg_match('#^/(product-invoices|consumer-invoices|service-invoices)(?:/([^/]+))?(?:/(xml|pdf|check-status))?$#', $path, $match)) {

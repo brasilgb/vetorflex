@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Fiscal\FiscalDashboardController;
+use App\Http\Controllers\Fiscal\FiscalDisablementController;
 use App\Http\Controllers\Fiscal\FiscalDocumentController;
 use App\Http\Controllers\Fiscal\FiscalItemController;
 use App\Http\Controllers\Fiscal\FiscalReportController;
@@ -33,7 +34,14 @@ Route::prefix('fiscal')->name('fiscal.')->middleware(['tenant', 'tenant.records'
     Route::post('documents/{document}/issue', [FiscalDocumentController::class, 'issue'])->middleware($permission('issue'))->name('documents.issue');
     Route::post('documents/{document}/refresh', [FiscalDocumentController::class, 'refresh'])->name('documents.refresh');
     Route::post('documents/{document}/cancel', [FiscalDocumentController::class, 'cancel'])->middleware($permission('cancel'))->name('documents.cancel');
+    Route::post('documents/{document}/correction', [FiscalDocumentController::class, 'correct'])->middleware($permission('issue'))->name('documents.correct');
     Route::get('documents/{document}/files/{format}', [FiscalDocumentController::class, 'download'])->middleware($permission('download'))->whereIn('format', ['xml', 'pdf'])->name('documents.download');
+
+    Route::get('disablements', [FiscalDisablementController::class, 'index'])->name('disablements.index');
+    Route::middleware($permission('cancel'))->group(function (): void {
+        Route::post('disablements', [FiscalDisablementController::class, 'store'])->middleware('throttle:20,1')->name('disablements.store');
+        Route::post('disablements/{disablement}/retry', [FiscalDisablementController::class, 'retry'])->middleware('throttle:20,1')->name('disablements.retry');
+    });
 
     Route::get('items', [FiscalItemController::class, 'index'])->name('items.index');
     Route::put('items/{product}', [FiscalItemController::class, 'update'])->middleware($permission('edit'))->name('items.update');

@@ -24,6 +24,7 @@ use App\Modules\Tenancy\Models\Company;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -265,8 +266,11 @@ class FiscalDocumentService
         return DB::transaction(fn (): FiscalDocument => $this->apply(FiscalDocument::query()->lockForUpdate()->findOrFail($document->id), $remote, null, 'transmissão'));
     }
 
-    /** Consulta o provedor (sem acionar a autoridade fiscal) e aplica a situação. */
-    public function refresh(FiscalDocument $document, ?User $user = null): FiscalDocument
+    /**
+     * Consulta o provedor (sem acionar a autoridade fiscal) e aplica a situação. Com `$strict`, uma falha do provedor
+     * é relançada (webhook na fila: a nova tentativa acontece em vez de a notificação ser dada como processada).
+     */
+    public function refresh(FiscalDocument $document, ?User $user = null, bool $strict = false): FiscalDocument
     {
         if ($document->status === FiscalStatus::Draft || $document->submitted_at === null) {
             return $document;
@@ -279,6 +283,10 @@ class FiscalDocumentService
         } catch (FiscalProviderException $exception) {
             if ($user !== null) {
                 throw ValidationException::withMessages(['provider' => $exception->getMessage()]);
+            }
+
+            if ($strict) {
+                throw $exception;
             }
 
             return $document;
@@ -351,6 +359,63 @@ class FiscalDocumentService
         }
 
         return DB::transaction(fn (): FiscalDocument => $this->apply(FiscalDocument::query()->lockForUpdate()->findOrFail($document->id), $remote, $user, 'cancelamento'));
+    }
+
+    /**
+     * Carta de correção de uma NF-e autorizada. A SEFAZ considera só a mais recente, que substitui as anteriores (até
+     * 20 por nota): o texto deve reunir todas as correções. Não corrige valores, impostos, dados cadastrais que mudem
+     * o remetente ou o destinatário, nem a data de emissão (art. 7º, § 1º-A, do Convênio SINIEF s/nº de 1970).
+     */
+    public function correct(FiscalDocument $document, User $user, string $letter): FiscalDocument
+    {
+        $letter = trim((string) preg_replace('/\s+/u', ' ', $letter));
+
+        if (mb_strlen($letter) < 15 || mb_strlen($letter) > 1000) {
+            throw ValidationException::withMessages(['letter' => 'A carta de correção deve ter entre 15 e 1.000 caracteres.']);
+        }
+
+        $provider = $this->providerFor($document);
+
+        if (! $provider->capabilities()->correctionLetter) {
+            throw ValidationException::withMessages(['letter' => "{$provider->name()} não permite carta de correção pela integração."]);
+        }
+
+        // Uma carta por vez para a mesma nota: duas cartas simultâneas não disputam a sequência na SEFAZ. A chamada ao
+        // provedor fica fora da transação, para que a recusa seja registrada no histórico.
+        return Cache::lock("fiscal:correction:{$document->id}", 120)->block(10, function () use ($document, $user, $letter, $provider): FiscalDocument {
+            $document = FiscalDocument::query()->findOrFail($document->id);
+
+            if ($document->type !== DocumentType::Nfe || $document->status !== FiscalStatus::Authorized || $document->provider_reference === null) {
+                throw ValidationException::withMessages(['letter' => 'A carta de correção só pode ser emitida para NF-e autorizada.']);
+            }
+
+            if ($document->correction_count >= 20) {
+                throw ValidationException::withMessages(['letter' => 'A NF-e já tem 20 cartas de correção, o limite da SEFAZ.']);
+            }
+
+            try {
+                $provider->correct($this->setting($document), $document, $letter);
+            } catch (FiscalProviderException $exception) {
+                $transient = $exception->isTransient();
+                $this->event($document, $transient ? 'correction_unconfirmed' : 'correction_refused', ($transient ? 'Carta de correção sem confirmação: ' : 'Carta de correção recusada: ').$exception->getMessage(), null, null, $user);
+
+                throw ValidationException::withMessages(['letter' => $transient
+                    ? 'O provedor não confirmou a carta de correção. Confira o XML da nota antes de enviar de novo: a nova carta substitui a anterior.'
+                    : $exception->getMessage()]);
+            }
+
+            return DB::transaction(function () use ($document, $user, $letter): FiscalDocument {
+                $document = FiscalDocument::query()->lockForUpdate()->findOrFail($document->id);
+                $document->update(['correction_letter' => $letter, 'correction_count' => $document->correction_count + 1, 'corrected_at' => now()]);
+                $this->event($document, 'correction_sent', "Carta de correção nº {$document->correction_count} enviada: {$letter}", null, null, $user);
+                $this->audit->record('fiscal.correction_sent', Company::query()->findOrFail($document->company_id), $user, $document, ['local_number' => $document->local_number, 'sequence' => $document->correction_count]);
+                $documentId = $document->id;
+                // O XML guardado deixa de refletir a carta: os arquivos são buscados de novo no provedor.
+                DB::afterCommit(fn () => StoreFiscalDocumentFiles::dispatch($documentId));
+
+                return $document;
+            });
+        });
     }
 
     /**
