@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Modules\Core\Services\ProcessHeartbeat;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -11,7 +12,7 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Verificação de prontidão para produção (itens de docs/PRODUCTION-CHECKLIST.md que podem ser conferidos pelo
+ * Verificação de prontidão para produção (itens de docs/VETORFLEX-CHECKLIST-PRODUCAO.md que podem ser conferidos pelo
  * próprio sistema). Não altera nada e nunca exibe segredos. Sai com código 1 se algum item obrigatório falhar.
  */
 #[Signature('vetorflex:production-check')]
@@ -51,8 +52,15 @@ class ProductionCheck extends Command
         $this->check('Fila assíncrona', ! in_array($queue, ['sync', 'null'], true), $queue.' (mantenha o worker ativo)', $queue.': e-mails e integrações ficariam no processo web');
         $this->check('Cache compartilhado', ! in_array(config('cache.default'), ['array', 'file'], true), (string) config('cache.default'), (string) config('cache.default'), required: false);
 
+        // Sinais gravados pelo agendador e pelo worker; logo após a primeira subida podem levar alguns minutos.
+        $heartbeat = app(ProcessHeartbeat::class);
+        foreach ([ProcessHeartbeat::SCHEDULER => 'Agendador (schedule:work)', ProcessHeartbeat::QUEUE => 'Worker da fila (queue:work)'] as $process => $label) {
+            $status = $heartbeat->status($process);
+            $this->check($label, $status['healthy'], "último sinal há {$status['minutes']} min", $status['minutes'] === null ? 'nenhum sinal: processo não iniciado' : "último sinal há {$status['minutes']} min: processo parado?", required: false);
+        }
+
         $from = (string) config('mail.from.address');
-        $this->check('E-mail: transporte', config('mail.default') === 'smtp' && filled(config('mail.mailers.smtp.host')), 'smtp '.config('mail.mailers.smtp.host'), 'MAIL_MAILER='.config('mail.default').': verificação de e-mail e recuperação de senha não chegam');
+        $this->check('E-mail: transporte', config('mail.default') === 'smtp' && filled(config('mail.mailers.smtp.host')), 'smtp '.config('mail.mailers.smtp.host'), 'MAIL_MAILER='.config('mail.default').': boas-vindas, convites, avisos e recuperação de senha não chegam');
         $this->check('E-mail: remetente', $from !== '' && ! Str::endsWith($from, ['.local', '.test', 'example.com']), $from, ($from ?: 'vazio').' (configure MAIL_FROM_ADDRESS com o domínio da ABrasilSistemas)');
 
         $this->check('Cookie de sessão seguro', (bool) config('session.secure'), 'SESSION_SECURE_COOKIE=true', 'cookies também em HTTP');
@@ -61,7 +69,7 @@ class ProductionCheck extends Command
         $this->check('Contato comercial', filled(config('commercial.contact.email')), (string) config('commercial.contact.email'), 'COMMERCIAL_CONTACT_EMAIL vazio (só o formulário aparece)', required: false);
 
         $this->table(['Item', 'Situação', 'Detalhe'], $this->rows);
-        $this->line('Itens fora do alcance deste comando (DNS, HTTPS, backups, agendador, homologações): docs/PRODUCTION-CHECKLIST.md.');
+        $this->line('Itens fora do alcance deste comando (DNS, HTTPS, backups, homologações): docs/VETORFLEX-CHECKLIST-PRODUCAO.md.');
 
         if ($this->failed) {
             $this->error('Há itens obrigatórios pendentes.');

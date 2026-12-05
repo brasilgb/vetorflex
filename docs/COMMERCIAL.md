@@ -19,17 +19,17 @@ Página pública, cardápio de aplicações, cadastro com período de teste, pro
 
 Jornada `/cadastro`: aplicações → revisão (`POST /cadastro/revisao`) → responsável → empresa e aceite dos termos.
 
-1. `SignupService::register` (transação) cria o usuário, com e-mail ainda não verificado, e o registro `signups`.
+1. `SignupService::register` (transação) cria o usuário e o registro `signups`.
     - O registro guarda as aplicações, a empresa, a versão dos termos, o aceite e o IP.
-    - Dispara a verificação de e-mail.
+    - Não há verificação obrigatória de e-mail (decisão de 05/12/2026): o acesso é liberado logo após o cadastro. A confirmação de e-mail só é pedida ao responsável pela emissão fiscal, antes da liberação de produção (`FISCAL.md`).
 2. **Idempotência**:
     - a mesma `idempotency_key` com a mesma senha retoma a sessão sem duplicar;
     - com outra senha, vale a regra de e-mail único.
     - **Limites**: 5 cadastros por minuto por IP; 10 contatos por hora por IP; o formulário de contato tem campo-armadilha contra robôs.
 3. **Provisionamento**:
-    - na verificação do e-mail (`ProvisionVerifiedSignup`), o `CompanyProvisioning` cria a empresa;
+    - logo após o cadastro, o `CompanyProvisioning` cria a empresa e o responsável recebe o e-mail de boas-vindas, que confirma o cadastro;
     - se falhar (por exemplo, uma aplicação saiu da venda), o cadastro fica `failed` e o painel tenta de novo a cada acesso, sem duplicar (chave `signup:<chave>`).
-4. **Painel**: a empresa recém-criada é selecionada automaticamente. Um usuário com uma só empresa também.
+4. **Painel**: o responsável entra direto no painel, com as boas-vindas do primeiro acesso. A empresa recém-criada é selecionada automaticamente. Um usuário com uma só empresa também.
 
 ## Provisionamento (`CompanyProvisioning`)
 
@@ -51,7 +51,8 @@ As permissões iniciais são implícitas: o proprietário tem todas as permissõ
 - **Vigência**: definida e conferida só no servidor (`trial_started_at`, `trial_ends_at`). Empresas anteriores à etapa ficam como contratadas.
 - **Vencido o teste**:
     - os dados seguem acessíveis para consulta;
-    - qualquer gravação nas rotas empresariais é recusada com orientação (`ResolveTenant`);
+    - qualquer gravação nas rotas empresariais é recusada com orientação (`ResolveTenant`, erro `subscription`);
+    - a área logada mostra um aviso permanente (`tenant.blocksWrites`) com o link de contratação, e o motivo da recusa aparece como notificação em qualquer formulário (RELEASE-01);
     - `commercial:expire-trials` marca os vencidos todo dia, mas o bloqueio vale pelo vencimento mesmo antes da rotina.
 - **Contratação**:
     - não há cobrança automática;
@@ -80,11 +81,10 @@ As permissões iniciais são implícitas: o proprietário tem todas as permissõ
 
 ## E-mails da jornada (OMNICHANNEL-12)
 
-Todos usam o tema `vetorflex`, que traz o logotipo, o rodapé da ABrasilSistemas e o texto em português. As notificações novas ficam em `app/Modules/Commercial/Notifications` e vão para a fila (exceto verificação e senha, que seguem o Fortify).
+Todos usam o tema `vetorflex`, que traz o logotipo, o rodapé da ABrasilSistemas e o texto em português. As notificações novas ficam em `app/Modules/Commercial/Notifications` e vão para a fila (exceto a recuperação de senha, que segue o Fortify).
 
 | Mensagem                                                     | Quando                                                                                   | Proteção contra duplicidade                                                                    |
 | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Verificação de e-mail                                        | Cadastro público (Fortify)                                                               | —                                                                                              |
 | Recuperação de senha                                         | "Esqueci minha senha" (Fortify)                                                          | Limite do broker de senhas                                                                     |
 | Convite (`CompanyInvitation`)                                | RootAdmin cadastra empresa com responsável novo; link com o token de senha e `convite=1` | Um por cadastro                                                                                |
 | Confirmação de empresa criada (`CompanyCreatedNotification`) | RootAdmin cadastra empresa para responsável que já tem conta                             | Um por cadastro                                                                                |
@@ -104,4 +104,6 @@ A prorrogação do teste limpa as duas marcas de aviso, para que os avisos volte
     - cadastro cujo ambiente ainda não foi criado, com nova tentativa.
 - `auth/trial-ended` (`/assinatura`): período de teste encerrado. Os dados continuam preservados e consultáveis, a gravação fica bloqueada e a tela leva ao contato comercial. Com o teste ativo ou a empresa contratada, a rota volta ao painel.
 - `auth/reset-password?convite=1`: o mesmo fluxo seguro de senha, com o texto de aceite de convite.
-- Primeiro acesso: ao voltar da verificação de e-mail, o painel mostra as boas-vindas uma única vez.
+- Primeiro acesso: logo após o cadastro, o painel mostra as boas-vindas uma única vez.
+- **Ajuda e suporte** (menu do usuário, RELEASE-01): abre um e-mail para `COMMERCIAL_CONTACT_EMAIL` com o nome da empresa no assunto; sem e-mail configurado, leva ao formulário de contato da página pública. O WhatsApp continua só nas páginas públicas.
+- **Dias restantes do teste**: contados em dias de calendário no fuso da empresa, sem contar o dia atual (14 no dia do cadastro; "último dia" no vencimento).

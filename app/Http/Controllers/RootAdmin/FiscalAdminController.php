@@ -4,6 +4,7 @@ namespace App\Http\Controllers\RootAdmin;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Core\Services\AuditService;
+use App\Modules\Core\Services\ProcessHeartbeat;
 use App\Modules\Fiscal\Enums\DocumentType;
 use App\Modules\Fiscal\Enums\FiscalStatus;
 use App\Modules\Fiscal\Models\FiscalDocument;
@@ -30,7 +31,7 @@ use Inertia\Response;
  */
 class FiscalAdminController extends Controller
 {
-    public function index(FiscalProviderRegistry $providers, FiscalReleaseService $release): Response
+    public function index(FiscalProviderRegistry $providers, FiscalReleaseService $release, ProcessHeartbeat $heartbeat): Response
     {
         $providers->ensureRegistered();
 
@@ -78,6 +79,11 @@ class FiscalAdminController extends Controller
                 'rejected' => FiscalDocument::query()->whereIn('status', [FiscalStatus::Rejected, FiscalStatus::Denied])->count(),
                 'pending' => FiscalDocument::query()->whereIn('status', [FiscalStatus::Queued, FiscalStatus::Processing, FiscalStatus::CancelRequested, FiscalStatus::CommunicationFailure])->count(),
                 'failed_events' => FiscalWebhookEvent::query()->where('status', FiscalWebhookService::FAILED)->count(),
+            ],
+            // Transmissão, arquivos, notificações e conciliação dependem do worker e do agendador.
+            'processes' => [
+                'scheduler' => $heartbeat->status(ProcessHeartbeat::SCHEDULER),
+                'queue' => $heartbeat->status(ProcessHeartbeat::QUEUE),
             ],
         ]);
     }

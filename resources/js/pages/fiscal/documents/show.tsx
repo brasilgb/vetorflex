@@ -266,10 +266,6 @@ export default function FiscalDocumentShow({
                                 : '—',
                         ],
                         ['Chave de acesso', document.access_key ?? '—'],
-                        [
-                            'Identificador de integração',
-                            document.integration_id,
-                        ],
                         ['Criado por', document.created_by_name ?? '—'],
                     ].map(([label, value]) => (
                         <div key={label} className="rounded-lg border p-3">
@@ -449,13 +445,37 @@ export default function FiscalDocumentShow({
                     )}
                 </section>
 
-                {(document.xml_sha256 || document.pdf_sha256) && (
-                    <p className="text-xs break-all text-muted-foreground">
-                        Integridade (SHA-256) — XML:{' '}
-                        {document.xml_sha256 ?? '—'} · PDF:{' '}
-                        {document.pdf_sha256 ?? '—'}
-                    </p>
-                )}
+                <details className="rounded-lg border p-3 text-sm">
+                    <summary className="cursor-pointer text-muted-foreground">
+                        Dados técnicos (para o suporte)
+                    </summary>
+                    <dl className="mt-2 space-y-1 text-xs break-all text-muted-foreground">
+                        <div>
+                            <dt className="inline">
+                                Identificador de integração:{' '}
+                            </dt>
+                            <dd className="inline">
+                                {document.integration_id}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt className="inline">
+                                Integridade do XML (SHA-256):{' '}
+                            </dt>
+                            <dd className="inline">
+                                {document.xml_sha256 ?? '—'}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt className="inline">
+                                Integridade do PDF (SHA-256):{' '}
+                            </dt>
+                            <dd className="inline">
+                                {document.pdf_sha256 ?? '—'}
+                            </dd>
+                        </div>
+                    </dl>
+                </details>
 
                 <section aria-label="Histórico" className="space-y-2">
                     <h3 className="font-medium">Histórico</h3>

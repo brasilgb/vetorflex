@@ -61,6 +61,16 @@ type PlatformModule = {
     monthly_price: string | null;
 };
 
+/** Identificador sugerido: minúsculas, sem acentos, com hífen no lugar de espaços e símbolos. */
+const slugFrom = (name: string) =>
+    name
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 80);
+
 function CompanyDialog({ company }: { company?: Company }) {
     const [isOpen, setIsOpen] = useState(false);
     const initial = {
@@ -264,9 +274,20 @@ function NewCompanyDialog({
                                 required
                                 maxLength={255}
                                 value={form.data.name}
-                                onChange={(event) =>
-                                    form.setData('name', event.target.value)
-                                }
+                                onChange={(event) => {
+                                    const name = event.target.value;
+
+                                    // Sugere o identificador a partir do nome enquanto ele não foi editado à mão.
+                                    form.setData((data) => ({
+                                        ...data,
+                                        name,
+                                        slug:
+                                            data.slug === '' ||
+                                            data.slug === slugFrom(data.name)
+                                                ? slugFrom(name)
+                                                : data.slug,
+                                    }));
+                                }}
                             />
                         </FormField>
                         <FormField

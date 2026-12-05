@@ -55,7 +55,7 @@ Roteiro para acompanhar, com uma empresa real e o contador, a homologação de c
 ### 1.3 Consulta
 
 - "Consultar situação" no documento autorizado: nada muda, nenhum evento duplicado.
-- Conferir na Spedy (painel) que a nota tem o mesmo `integrationId` mostrado em "Identificador de integração".
+- Conferir na Spedy (painel) que a nota tem o mesmo `integrationId` mostrado em "Dados técnicos (para o suporte)" → "Identificador de integração".
 
 ### 1.4 Rejeição e correção
 
@@ -88,7 +88,7 @@ Roteiro para acompanhar, com uma empresa real e o contador, a homologação de c
 ### 1.8 XML e PDF
 
 - Baixar XML e PDF da autorizada, da cancelada, da carta e da inutilização.
-- Conferir que o SHA-256 mostrado na tela é o do arquivo baixado (`sha256sum`).
+- Conferir que o SHA-256 mostrado em "Dados técnicos (para o suporte)" é o do arquivo baixado (`sha256sum`).
 - Validar o XML da autorizada no validador da SEFAZ (ou com o contador) e conferir DANFE: emitente, destinatário, itens, totais, "SEM VALOR FISCAL" de homologação.
 - A partir de 01/12/2026 o DANFE segue o layout da Reforma (changelog Spedy): conferir que os campos de IBS/CBS aparecem quando enviados.
 

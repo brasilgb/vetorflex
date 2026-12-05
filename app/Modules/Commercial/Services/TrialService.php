@@ -47,9 +47,21 @@ class TrialService
             'label' => $status->label(),
             'trial_started_at' => $company->trial_started_at?->toIso8601String(),
             'trial_ends_at' => $company->trial_ends_at?->toIso8601String(),
-            'days_left' => $status === CommercialStatus::Trial && $company->trial_ends_at !== null ? max(0, (int) ceil(now()->diffInHours($company->trial_ends_at) / 24)) : null,
+            'days_left' => $status === CommercialStatus::Trial && $company->trial_ends_at !== null ? $this->daysLeft($company) : null,
             'blocks_writes' => $status === CommercialStatus::Expired,
         ];
+    }
+
+    /**
+     * Dias de calendário restantes no fuso da empresa, sem contar hoje: no dia do cadastro de um teste de 14 dias, 14;
+     * no último dia, 0. Arredondar horas para cima mostrava um dia a mais que o anunciado.
+     */
+    private function daysLeft(Company $company): int
+    {
+        $timezone = $company->timezone ?: config('app.timezone');
+        $today = now($timezone)->startOfDay();
+
+        return max(0, (int) $today->diffInDays($company->trial_ends_at?->copy()->setTimezone($timezone)->startOfDay(), false));
     }
 
     /** Prorroga (ou reabre) o teste até a data informada, com justificativa auditada. */

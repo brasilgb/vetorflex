@@ -208,6 +208,7 @@ Tela "Inutilizar numeração" (`/fiscal/disablements`). O histórico fica visív
 ## RootAdmin (`/rootadmin/fiscal`)
 
 - **Provedor**: disponibilidade, tipos da plataforma, ambiente, chave titular, webhook.
+- **Processos** (RELEASE-01): idade do último sinal do agendador e do worker (`ProcessHeartbeat`). Sem eles, transmissão, arquivos, notificações e conciliação param.
 - **Por empresa** (o módulo em si é habilitado em Empresas):
     - documentos liberados para a empresa (NF-e, NFC-e, NFS-e individualmente; retirar um tipo retira também a produção dele);
     - bloqueio da emissão com motivo (mínimo 10 caracteres); documentos já enviados continuam sendo consultados;

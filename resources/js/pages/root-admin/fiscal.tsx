@@ -78,6 +78,12 @@ type CompanySetting = {
     }[];
 };
 
+type ProcessStatus = {
+    last_beat: string | null;
+    minutes: number | null;
+    healthy: boolean;
+};
+
 const certificateLabel = (company: CompanySetting) =>
     ({
         missing: 'Não enviado',
@@ -380,7 +386,8 @@ function ProviderCard({
                     .filter(([key, value]) => key !== 'types' && value === true)
                     .map(([key]) => key)
                     .join(', ') || 'nenhuma'}
-                . Contingência e carta de correção não são oferecidas.
+                . A contingência offline da NFC-e não é oferecida: sem conexão
+                com a SEFAZ, a nota não é emitida.
             </p>
             <form
                 className="space-y-3"
@@ -519,6 +526,7 @@ export default function RootAdminFiscal({
     types,
     companies,
     indicators,
+    processes,
 }: {
     providers: Provider[];
     types: Option[];
@@ -529,6 +537,7 @@ export default function RootAdminFiscal({
         pending: number;
         failed_events: number;
     };
+    processes: Record<'scheduler' | 'queue', ProcessStatus>;
 }) {
     return (
         <>
@@ -557,6 +566,31 @@ export default function RootAdminFiscal({
                         </div>
                     ))}
                 </dl>
+                <section
+                    aria-label="Processos da plataforma"
+                    className="flex flex-wrap gap-3 text-sm"
+                >
+                    {(
+                        [
+                            ['scheduler', 'Agendador'],
+                            ['queue', 'Worker da fila'],
+                        ] as const
+                    ).map(([key, label]) => (
+                        <p
+                            key={key}
+                            className={`rounded-lg border px-3 py-2 ${processes[key].healthy ? 'border-emerald-500/50' : 'border-destructive/50 text-destructive'}`}
+                        >
+                            {label}:{' '}
+                            {processes[key].minutes === null
+                                ? 'sem sinal (processo não iniciado)'
+                                : `último sinal há ${processes[key].minutes} min${processes[key].healthy ? '' : ' — verifique o processo'}`}
+                        </p>
+                    ))}
+                    <p className="self-center text-xs text-muted-foreground">
+                        Transmissão, arquivos, notificações e conciliação fiscal
+                        dependem dos dois.
+                    </p>
+                </section>
                 {providers.map((provider) => (
                     <ProviderCard
                         key={provider.id}

@@ -788,6 +788,12 @@ export default function FiscalSettings({
 
                     <section id="nfce" className="scroll-mt-20 space-y-3">
                         <h3 className="font-medium">NFC-e</h3>
+                        <p className="text-sm text-muted-foreground">
+                            A NFC-e é emitida on-line. Não há contingência
+                            offline: sem conexão com a SEFAZ, a nota não é
+                            emitida e fica para quando a conexão voltar. A venda
+                            no PDV não é afetada.
+                        </p>
                         <div className="grid gap-4 md:grid-cols-3">
                             {text(
                                 'nfce_csc_id',

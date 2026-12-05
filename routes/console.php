@@ -1,6 +1,8 @@
 <?php
 
 use App\Modules\Commercial\Services\TrialService;
+use App\Modules\Core\Jobs\RecordQueueHeartbeat;
+use App\Modules\Core\Services\ProcessHeartbeat;
 use App\Modules\Finance\Services\FinanceRecurrenceService;
 use App\Modules\Fiscal\Services\FiscalCorrectionService;
 use App\Modules\Fiscal\Services\FiscalDisablementService;
@@ -18,6 +20,10 @@ use Illuminate\Support\Facades\Schedule;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+// Sinais de vida do agendador e do worker (ver ProcessHeartbeat).
+Schedule::call(fn (ProcessHeartbeat $heartbeat) => $heartbeat->beat(ProcessHeartbeat::SCHEDULER))->everyMinute()->name('heartbeat:scheduler');
+Schedule::job(new RecordQueueHeartbeat)->everyFiveMinutes()->name('heartbeat:queue');
 
 Schedule::command('model:prune', ['--model' => [ProductImport::class, SupplierImport::class]])->daily();
 

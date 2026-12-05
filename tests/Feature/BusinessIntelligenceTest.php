@@ -270,6 +270,24 @@ test('deactivating a module removes its indicators and reactivating restores the
     expect(biMetric(biSection('sales'), 'sold'))->toBe('70.00');
 });
 
+test('blocks that read another module disappear with it, even with its records and a warm cache', function () {
+    [$company, $owner] = biCompany(['customers', 'products', 'sales']);
+    purchasableVariant($company, isService: true);
+    biSale('70.00', saleCustomer($company, ['name' => 'Ana']));
+    $sales = PlatformModule::query()->where('identifier', 'sales')->sole();
+
+    // Com Vendas: compradores em Clientes e mais vendidos em Produtos (e o cache aquecido).
+    expect(biMetric(biSection('customers'), 'buyers'))->toBe(1)
+        ->and(collect(biSection('products')['rankings'])->pluck('key')->all())->toContain('top_sold');
+
+    app(ModuleActivationService::class)->deactivate($company, $sales, $owner);
+
+    $customers = biSection('customers');
+    expect(collect($customers['metrics'])->pluck('key')->all())->not->toContain('buyers')
+        ->and(collect($customers['rankings'])->pluck('key')->all())->not->toContain('top_customers')
+        ->and(collect(biSection('products')['rankings'])->pluck('key')->all())->not->toContain('top_sold');
+});
+
 test('cached indicators are reused until the refresh and new records then appear', function () {
     biCompany(['customers', 'products', 'sales']);
     biSale('10.00');
