@@ -145,7 +145,6 @@ return [
     'features' => [
         // O cadastro é a jornada comercial própria (`/cadastro`, SignupController), que provisiona a empresa.
         Features::resetPasswords(),
-        Features::emailVerification(),
     ],
 
 ];

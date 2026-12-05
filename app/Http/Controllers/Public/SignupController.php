@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Public;
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\DashboardController;
 use App\Modules\Commercial\Models\Signup;
 use App\Modules\Commercial\Services\ApplicationCatalog;
 use App\Modules\Commercial\Services\SignupService;
@@ -19,7 +20,7 @@ use Inertia\Response;
 
 /**
  * Jornada de cadastro: aplicações, revisão dos valores, responsável, empresa e aceite dos termos. A seleção e os
- * valores são recalculados no servidor; a empresa é provisionada após a verificação do e-mail.
+ * valores são recalculados no servidor; a empresa é provisionada logo após o cadastro.
  */
 class SignupController extends Controller
 {
@@ -59,7 +60,7 @@ class SignupController extends Controller
             Auth::login($repeated);
             $request->session()->regenerate();
 
-            return to_route('verification.notice');
+            return to_route('dashboard');
         }
 
         $validated = $request->validate([
@@ -81,7 +82,9 @@ class SignupController extends Controller
         $user = $signups->register($validated, $request->ip());
         Auth::login($user);
         $request->session()->regenerate();
+        // Primeiro acesso: o painel mostra as boas-vindas.
+        $request->session()->flash(DashboardController::FIRST_ACCESS, true);
 
-        return to_route('verification.notice');
+        return to_route('dashboard');
     }
 }
