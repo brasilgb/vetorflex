@@ -90,6 +90,8 @@ class FiscalOrigins
             'cofins_situation' => $product->getAttribute('cofins_situation'),
             'service_code' => $product->getAttribute('service_code'),
             'tax_unit' => $product->getAttribute('tax_unit'),
+            'ibs_cbs_cst' => $product->getAttribute('ibs_cbs_cst'),
+            'ibs_cbs_classification' => $product->getAttribute('ibs_cbs_classification'),
         ], fn (mixed $value): bool => $value !== null && $value !== '');
     }
 

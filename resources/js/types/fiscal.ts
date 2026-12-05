@@ -64,6 +64,8 @@ export type FiscalItem = {
     cofins_situation?: string | null;
     service_code?: string | null;
     tax_unit?: string | null;
+    ibs_cbs_cst?: string | null;
+    ibs_cbs_classification?: string | null;
 };
 
 export type FiscalTaxData = {
@@ -89,6 +91,9 @@ export type FiscalDocumentDetail = FiscalDocument & {
     submitted_at: string | null;
     cancelled_at: string | null;
     cancel_reason: string | null;
+    correction_letter: string | null;
+    correction_count: number;
+    corrected_at: string | null;
     xml_sha256: string | null;
     pdf_sha256: string | null;
     created_by_name: string | null;
@@ -108,4 +113,26 @@ export type FiscalReadiness = {
     label: string;
     enabled?: boolean;
     blockers: string[];
+};
+
+export type FiscalCorrection = {
+    id: number;
+    letter: string;
+    status: string;
+    status_label: string;
+    sequence: number | null;
+    protocol: string | null;
+    message: string | null;
+    requested_at: string;
+    registered_at: string | null;
+    user_name: string | null;
+    has_xml: boolean;
+};
+
+export type FiscalChecklistStep = {
+    key: string;
+    label: string;
+    status: 'done' | 'pending' | 'attention' | 'skipped';
+    detail: string;
+    anchor: string | null;
 };

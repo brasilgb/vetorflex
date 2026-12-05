@@ -40,7 +40,12 @@ class FiscalQueries
             }));
     }
 
-    /** @return array{by_status: array<string, int>, authorized_total: string, authorized_count: int, pending: int, rejected: int} */
+    /**
+     * Situação atual (todos os documentos) e movimento do período: transmitidos (`submitted_at`), autorizados
+     * (`issued_at`), cancelados (`cancelled_at`) e valor autorizado por tipo.
+     *
+     * @return array{by_status: array<string, int>, authorized_total: string, authorized_count: int, pending: int, rejected: int, submitted_count: int, cancelled_count: int, authorized_by_type: array<string, array{count: int, total: string}>}
+     */
     public function indicators(Company $company, CarbonImmutable $from, CarbonImmutable $until): array
     {
         $base = FiscalDocument::query()->where('company_id', $company->id);
@@ -53,6 +58,11 @@ class FiscalQueries
             'authorized_count' => (clone $authorized)->count(),
             'pending' => (clone $base)->whereIn('status', [FiscalStatus::Queued, FiscalStatus::Processing, FiscalStatus::CancelRequested, FiscalStatus::CommunicationFailure])->count(),
             'rejected' => (clone $base)->whereIn('status', [FiscalStatus::Rejected, FiscalStatus::Denied])->count(),
+            'submitted_count' => (clone $base)->whereBetween('submitted_at', [$from->utc(), $until->utc()])->count(),
+            'cancelled_count' => (clone $base)->where('status', FiscalStatus::Cancelled)->whereBetween('cancelled_at', [$from->utc(), $until->utc()])->count(),
+            'authorized_by_type' => (clone $authorized)->selectRaw('type, count(*) as documents, sum(total) as amount')->groupBy('type')->get()
+                ->mapWithKeys(fn ($row): array => [(string) $row->getAttribute('type')->value => ['count' => (int) $row->getAttribute('documents'), 'total' => CommercialMath::money((string) ($row->getAttribute('amount') ?? '0'))]])
+                ->all(),
         ];
     }
 

@@ -70,11 +70,6 @@ class FortifyServiceProvider extends ServiceProvider
         // A rota de confirmação de senha é registrada pelo Fortify; sem esta tela ela respondia com erro 500.
         Fortify::confirmPasswordView(fn () => Inertia::render('auth/confirm-password'));
 
-        Fortify::verifyEmailView(fn (Request $request) => Inertia::render('auth/verify-email', [
-            'status' => $request->session()->get('status'),
-            'email' => $request->user()?->email,
-        ]));
-
     }
 
     /**

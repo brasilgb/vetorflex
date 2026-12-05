@@ -45,6 +45,12 @@ enum FiscalStatus: string
         return in_array($this, [self::Draft, self::Rejected], true);
     }
 
+    /** A autoridade fiscal já se manifestou: conteúdo e identificação do documento ficam imutáveis. */
+    public function isFinalized(): bool
+    {
+        return in_array($this, [self::Authorized, self::Denied, self::CancelRequested, self::Cancelled], true);
+    }
+
     /** Ordem de precedência: um retorno antigo fora de ordem não desfaz uma situação mais avançada. */
     public function rank(): int
     {

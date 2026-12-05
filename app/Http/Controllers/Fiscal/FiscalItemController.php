@@ -14,11 +14,11 @@ use Inertia\Response;
 
 /**
  * Dados fiscais dos itens do catálogo compartilhado (NCM, CEST, origem, CFOP, CST/CSOSN, PIS/COFINS, unidade
- * tributável e item da lista de serviços). Só o formato é validado: nenhum código é sugerido ou completado.
+ * tributável, item da lista de serviços e CST/classificação do IBS/CBS). Só o formato é validado: nenhum código é sugerido ou completado.
  */
 class FiscalItemController extends FiscalController
 {
-    private const FIELDS = ['ncm', 'cest', 'merchandise_origin', 'cfop', 'icms_situation', 'pis_situation', 'cofins_situation', 'service_code', 'service_city_code', 'tax_unit'];
+    private const FIELDS = ['ncm', 'cest', 'merchandise_origin', 'cfop', 'icms_situation', 'pis_situation', 'cofins_situation', 'service_code', 'service_city_code', 'tax_unit', 'ibs_cbs_cst', 'ibs_cbs_classification'];
 
     public function index(Request $request, FiscalModule $module): Response
     {
@@ -53,7 +53,9 @@ class FiscalItemController extends FiscalController
             'service_code' => ['nullable', 'regex:/^\d{1,2}\.?\d{2}$/'],
             'service_city_code' => ['nullable', 'string', 'max:7'],
             'tax_unit' => ['nullable', 'string', 'max:6'],
-        ], ['ncm.digits' => 'O NCM tem 8 dígitos.', 'cest.digits' => 'O CEST tem 7 dígitos.', 'cfop.regex' => 'CFOP de saída: 4 dígitos iniciados por 5, 6 ou 7.', 'service_code.regex' => 'Item da lista de serviços (LC 116) no formato 01.07.']);
+            'ibs_cbs_cst' => ['nullable', 'digits:3'],
+            'ibs_cbs_classification' => ['nullable', 'digits:6'],
+        ], ['ibs_cbs_cst.digits' => 'O CST do IBS/CBS tem 3 dígitos.', 'ibs_cbs_classification.digits' => 'A classificação tributária (cClassTrib) tem 6 dígitos.', 'ncm.digits' => 'O NCM tem 8 dígitos.', 'cest.digits' => 'O CEST tem 7 dígitos.', 'cfop.regex' => 'CFOP de saída: 4 dígitos iniciados por 5, 6 ou 7.', 'service_code.regex' => 'Item da lista de serviços (LC 116) no formato 01.07.']);
         $values = collect(self::FIELDS)->mapWithKeys(fn (string $field): array => [$field => isset($validated[$field]) && $validated[$field] !== '' ? (string) $validated[$field] : null])->all();
         $product->forceFill($values)->save();
         $audit->record('fiscal.item_fiscal_data_updated', $this->company($request), $request->user(), $product, ['fields' => array_keys($product->getChanges())]);

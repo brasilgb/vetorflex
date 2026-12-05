@@ -62,6 +62,9 @@ class FiscalPresenter
             'submitted_at' => $document->submitted_at?->toIso8601String(),
             'cancelled_at' => $document->cancelled_at?->toIso8601String(),
             'cancel_reason' => $document->cancel_reason,
+            'correction_letter' => $document->correction_letter,
+            'correction_count' => $document->correction_count,
+            'corrected_at' => $document->corrected_at?->toIso8601String(),
             'xml_sha256' => $document->xml_sha256,
             'pdf_sha256' => $document->pdf_sha256,
             'created_by_name' => $document->created_by_name,
@@ -93,6 +96,8 @@ class FiscalPresenter
             'series' => $setting->series ?? [],
             'nfse' => $setting->nfse ?? [],
             'product_defaults' => $setting->product_defaults ?? [],
+            'ibs_cbs' => $setting->ibs_cbs ?? [],
+            'readiness' => $setting->readiness ?? [],
             'nfce_csc_id' => $setting->nfce_csc_id,
             'has_nfce_csc' => filled($setting->nfce_csc),
             'registration_status' => $setting->registration_status,
@@ -105,6 +110,9 @@ class FiscalPresenter
             'tax_settings_confirmed_at' => $setting->tax_settings_confirmed_at?->toIso8601String(),
             'tax_settings_confirmed_by' => $setting->tax_settings_confirmed_by,
             'production_released_at' => $setting->production_released_at?->toIso8601String(),
+            'released_types' => $setting->released_types ?? [],
+            'blocked' => $setting->isBlocked(),
+            'block_reason' => $setting->issuance_block_reason,
         ];
     }
 

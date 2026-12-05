@@ -1,5 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import ConfirmButton from '@/components/confirm-button';
+import CorrectionLetterDialog from '@/components/fiscal/correction-letter-dialog';
 import { fiscalBreadcrumb } from '@/components/fiscal/fiscal-nav';
 import {
     FiscalEnvironmentBadge,
@@ -7,12 +8,14 @@ import {
 } from '@/components/fiscal/fiscal-status';
 import Heading from '@/components/heading';
 import ReasonDialog from '@/components/reason-dialog';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { useTenant } from '@/hooks/use-tenant';
 import { formatMoney } from '@/lib/decimal';
 import {
     cancel,
+    correct,
     destroy,
     download,
     edit,
@@ -20,16 +23,34 @@ import {
     issue,
     refresh,
 } from '@/routes/fiscal/documents';
-import type { FiscalDocumentDetail, FiscalDocumentEvent } from '@/types';
+import {
+    check as checkCorrections,
+    download as downloadCorrection,
+} from '@/routes/fiscal/documents/corrections';
+import type {
+    FiscalCorrection,
+    FiscalDocumentDetail,
+    FiscalDocumentEvent,
+} from '@/types';
+
+const correctionTone: Record<string, string> = {
+    registered: 'border-emerald-500 text-emerald-700 dark:text-emerald-400',
+    pending: 'border-sky-500 text-sky-700 dark:text-sky-400',
+    unconfirmed: 'border-amber-500 text-amber-700 dark:text-amber-400',
+    rejected: 'border-red-500 text-red-700 dark:text-red-400',
+    not_found: 'border-muted-foreground text-muted-foreground',
+};
 
 export default function FiscalDocumentShow({
     document,
     events,
+    corrections,
     preview,
     abilities,
 }: {
     document: FiscalDocumentDetail;
     events: FiscalDocumentEvent[];
+    corrections: FiscalCorrection[];
     preview: { blockers: string[]; problems: string[]; ready: boolean } | null;
     abilities: {
         edit: boolean;
@@ -37,6 +58,8 @@ export default function FiscalDocumentShow({
         issue: boolean;
         refresh: boolean;
         cancel: boolean;
+        correct: boolean;
+        check_correction: boolean;
         download: boolean;
         xml: boolean;
         pdf: boolean;
@@ -126,6 +149,23 @@ export default function FiscalDocumentShow({
                                 {copied === document.access_key
                                     ? 'Chave copiada'
                                     : 'Copiar chave de acesso'}
+                            </Button>
+                        )}
+                        {abilities.correct && (
+                            <CorrectionLetterDialog
+                                url={correct.url(document.id)}
+                                previous={document.correction_letter}
+                                count={document.correction_count}
+                            />
+                        )}
+                        {abilities.check_correction && (
+                            <Button
+                                variant="outline"
+                                onClick={() =>
+                                    post(checkCorrections.url(document.id))
+                                }
+                            >
+                                Conferir carta na SEFAZ
                             </Button>
                         )}
                         {abilities.cancel && (
@@ -226,10 +266,6 @@ export default function FiscalDocumentShow({
                                 : '—',
                         ],
                         ['Chave de acesso', document.access_key ?? '—'],
-                        [
-                            'Identificador de integração',
-                            document.integration_id,
-                        ],
                         ['Criado por', document.created_by_name ?? '—'],
                     ].map(([label, value]) => (
                         <div key={label} className="rounded-lg border p-3">
@@ -245,6 +281,105 @@ export default function FiscalDocumentShow({
                     <p className="text-sm">
                         Justificativa do cancelamento: {document.cancel_reason}
                     </p>
+                )}
+
+                {corrections.length > 0 && (
+                    <section
+                        aria-label="Cartas de correção"
+                        className="space-y-2"
+                    >
+                        <h3 className="font-medium">Cartas de correção</h3>
+                        {document.correction_letter && (
+                            <p className="text-sm text-muted-foreground">
+                                Vigente: nº {document.correction_count}
+                                {document.corrected_at
+                                    ? `, registrada em ${formatDateTime(document.corrected_at)}`
+                                    : ''}
+                                . Só cartas registradas na SEFAZ valem.
+                            </p>
+                        )}
+                        <ol className="divide-y rounded-lg border text-sm">
+                            {corrections.map((correction) => (
+                                <li
+                                    key={correction.id}
+                                    className="space-y-1 p-3"
+                                >
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <Badge
+                                            variant="outline"
+                                            className={
+                                                correctionTone[
+                                                    correction.status
+                                                ]
+                                            }
+                                        >
+                                            {correction.status_label}
+                                        </Badge>
+                                        {correction.sequence && (
+                                            <span className="font-medium">
+                                                nº {correction.sequence}
+                                            </span>
+                                        )}
+                                        {correction.protocol && (
+                                            <span className="text-xs text-muted-foreground">
+                                                Protocolo {correction.protocol}
+                                            </span>
+                                        )}
+                                        <span className="text-xs text-muted-foreground">
+                                            {formatDateTime(
+                                                correction.requested_at,
+                                            )}
+                                            {correction.user_name
+                                                ? ` · ${correction.user_name}`
+                                                : ''}
+                                        </span>
+                                        {abilities.download &&
+                                            correction.has_xml && (
+                                                <span className="ml-auto flex gap-3 text-xs">
+                                                    <a
+                                                        className="underline underline-offset-4"
+                                                        href={downloadCorrection.url(
+                                                            {
+                                                                document:
+                                                                    document.id,
+                                                                correction:
+                                                                    correction.id,
+                                                                format: 'xml',
+                                                            },
+                                                        )}
+                                                    >
+                                                        XML
+                                                    </a>
+                                                    <a
+                                                        className="underline underline-offset-4"
+                                                        href={downloadCorrection.url(
+                                                            {
+                                                                document:
+                                                                    document.id,
+                                                                correction:
+                                                                    correction.id,
+                                                                format: 'pdf',
+                                                            },
+                                                        )}
+                                                    >
+                                                        PDF
+                                                    </a>
+                                                </span>
+                                            )}
+                                    </div>
+                                    <p className="whitespace-pre-line text-muted-foreground">
+                                        {correction.letter}
+                                    </p>
+                                    {correction.message &&
+                                        correction.status !== 'registered' && (
+                                            <p className="text-xs text-muted-foreground">
+                                                {correction.message}
+                                            </p>
+                                        )}
+                                </li>
+                            ))}
+                        </ol>
+                    </section>
                 )}
 
                 <section aria-label="Itens" className="space-y-2">
@@ -277,6 +412,11 @@ export default function FiscalDocumentShow({
                                                       `CFOP ${item.cfop ?? 'padrão'}`,
                                                       `Origem ${item.origin ?? 'padrão'}`,
                                                       `ICMS ${item.icms_situation ?? 'padrão'}`,
+                                                      ...(item.ibs_cbs_cst
+                                                          ? [
+                                                                `IBS/CBS ${item.ibs_cbs_cst}/${item.ibs_cbs_classification ?? '—'}`,
+                                                            ]
+                                                          : []),
                                                   ].join(' · ')}
                                         </td>
                                         <td className="p-3 text-right">
@@ -305,13 +445,37 @@ export default function FiscalDocumentShow({
                     )}
                 </section>
 
-                {(document.xml_sha256 || document.pdf_sha256) && (
-                    <p className="text-xs break-all text-muted-foreground">
-                        Integridade (SHA-256) — XML:{' '}
-                        {document.xml_sha256 ?? '—'} · PDF:{' '}
-                        {document.pdf_sha256 ?? '—'}
-                    </p>
-                )}
+                <details className="rounded-lg border p-3 text-sm">
+                    <summary className="cursor-pointer text-muted-foreground">
+                        Dados técnicos (para o suporte)
+                    </summary>
+                    <dl className="mt-2 space-y-1 text-xs break-all text-muted-foreground">
+                        <div>
+                            <dt className="inline">
+                                Identificador de integração:{' '}
+                            </dt>
+                            <dd className="inline">
+                                {document.integration_id}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt className="inline">
+                                Integridade do XML (SHA-256):{' '}
+                            </dt>
+                            <dd className="inline">
+                                {document.xml_sha256 ?? '—'}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt className="inline">
+                                Integridade do PDF (SHA-256):{' '}
+                            </dt>
+                            <dd className="inline">
+                                {document.pdf_sha256 ?? '—'}
+                            </dd>
+                        </div>
+                    </dl>
+                </details>
 
                 <section aria-label="Histórico" className="space-y-2">
                     <h3 className="font-medium">Histórico</h3>

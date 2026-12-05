@@ -15,9 +15,9 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Cadastro público: cria o responsável (e-mail ainda não verificado) e guarda a escolha de aplicações e a empresa.
- * A empresa é provisionada depois da verificação do e-mail. O provisionamento é idempotente (chave do cadastro) e,
- * se falhar, é repetido no próximo acesso do responsável, sem duplicar nada.
+ * Cadastro público: cria o responsável, guarda a escolha de aplicações e a empresa e provisiona a empresa em seguida.
+ * Ao concluir, o responsável recebe o e-mail de boas-vindas, que confirma o cadastro. O provisionamento é idempotente
+ * (chave do cadastro) e, se falhar, é repetido no próximo acesso do responsável, sem duplicar nada.
  */
 class SignupService
 {
@@ -65,17 +65,14 @@ class SignupService
         }
 
         event(new Registered($user));
+        $this->provisionPendingFor($user);
 
         return $user;
     }
 
-    /** Provisiona os cadastros pendentes do usuário com e-mail verificado. Seguro para repetir. */
+    /** Provisiona os cadastros pendentes (ou que falharam) do usuário. Seguro para repetir. */
     public function provisionPendingFor(User $user): ?Company
     {
-        if (! $user->hasVerifiedEmail()) {
-            return null;
-        }
-
         $company = null;
 
         foreach (Signup::query()->where('user_id', $user->id)->whereIn('status', [Signup::PENDING, Signup::FAILED])->orderBy('id')->get() as $signup) {

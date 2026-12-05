@@ -1,5 +1,5 @@
-import { Link, router } from '@inertiajs/react';
-import { LogOut, Settings } from 'lucide-react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { LifeBuoy, LogOut, Settings } from 'lucide-react';
 import {
     DropdownMenuGroup,
     DropdownMenuItem,
@@ -18,6 +18,14 @@ type Props = {
 
 export function UserMenuContent({ user }: Props) {
     const cleanup = useMobileNavigation();
+    const { support, tenant } = usePage<{
+        support?: { email: string | null };
+        tenant?: { activeCompany: { name: string } | null };
+    }>().props;
+    const company = tenant?.activeCompany?.name;
+    const supportHref = support?.email
+        ? `mailto:${support.email}?subject=${encodeURIComponent(`Suporte VetorFlex${company ? ` — ${company}` : ''}`)}`
+        : '/#contato';
 
     const handleLogout = () => {
         cleanup();
@@ -43,6 +51,16 @@ export function UserMenuContent({ user }: Props) {
                         <Settings className="mr-2" />
                         Configurações
                     </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                    <a
+                        className="block w-full cursor-pointer"
+                        href={supportHref}
+                        onClick={cleanup}
+                    >
+                        <LifeBuoy className="mr-2" />
+                        Ajuda e suporte
+                    </a>
                 </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

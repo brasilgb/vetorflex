@@ -1,6 +1,13 @@
 import { HttpNetworkError } from '@inertiajs/core';
 import { Head, Link, useHttp } from '@inertiajs/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+    useSyncExternalStore,
+} from 'react';
 import MoneyInput from '@/components/finance/money-input';
 import FormField from '@/components/form-field';
 import NativeSelect from '@/components/native-select';
@@ -83,24 +90,26 @@ const SHORTCUTS: [string, string][] = [
     ['Ctrl+Enter', 'Finalizar'],
 ];
 
+const subscribeOnline = (notify: () => void) => {
+    window.addEventListener('online', notify);
+    window.addEventListener('offline', notify);
+
+    return () => {
+        window.removeEventListener('online', notify);
+        window.removeEventListener('offline', notify);
+    };
+};
+
+/**
+ * Situação da conexão. Na renderização no servidor o Node expõe `navigator` sem `onLine`; por isso o servidor sempre
+ * considera "online" e o navegador assume o valor real depois da hidratação, sem divergência.
+ */
 function useOnline(): boolean {
-    const [online, setOnline] = useState(() =>
-        typeof navigator === 'undefined' ? true : navigator.onLine,
+    return useSyncExternalStore(
+        subscribeOnline,
+        () => navigator.onLine,
+        () => true,
     );
-
-    useEffect(() => {
-        const up = () => setOnline(true);
-        const down = () => setOnline(false);
-        window.addEventListener('online', up);
-        window.addEventListener('offline', down);
-
-        return () => {
-            window.removeEventListener('online', up);
-            window.removeEventListener('offline', down);
-        };
-    }, []);
-
-    return online;
 }
 
 export default function PosRegister({

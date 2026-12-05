@@ -63,6 +63,12 @@ const ITEM_FISCAL_FIELDS: [keyof FiscalItem, string, string][] = [
     ['cofins_situation', 'CST do COFINS', '2 dígitos'],
     ['gtin', 'GTIN/EAN', 'Se houver'],
     ['unit', 'Unidade', 'Ex.: UN, KG'],
+    ['ibs_cbs_cst', 'CST do IBS/CBS', '3 dígitos, se o contador indicar'],
+    [
+        'ibs_cbs_classification',
+        'Classificação do IBS/CBS',
+        'cClassTrib, 6 dígitos',
+    ],
 ];
 
 export default function FiscalDocumentForm({

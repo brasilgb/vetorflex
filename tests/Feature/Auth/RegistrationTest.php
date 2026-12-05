@@ -2,11 +2,10 @@
 
 use App\Models\User;
 use App\Modules\Commercial\Models\Signup;
+use App\Modules\Commercial\Notifications\WelcomeNotification;
 use App\Modules\ModuleManager\Models\PlatformModule;
 use App\Modules\Tenancy\Models\Company;
-use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 beforeEach(fn () => $this->withoutVite());
@@ -41,11 +40,6 @@ function signupData(array $overrides = []): array
     ];
 }
 
-function verifyEmailOf(User $user)
-{
-    return test()->actingAs($user)->get(URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => $user->id, 'hash' => sha1($user->email)]));
-}
-
 test('the signup page lists only applications on sale, with the configured values', function () {
     catalogApplication('sales', ['monthly_price' => '49.90']);
     catalogApplication('finance');
@@ -67,21 +61,17 @@ test('the review recalculates dependencies and the total on the server', functio
     $this->postJson('/cadastro/revisao', ['modules' => ['fiscal']])->assertUnprocessable()->assertJsonValidationErrors('modules');
 });
 
-test('a new subscriber verifies the email and gets the company provisioned with dependencies and a 14-day trial', function () {
+test('a new subscriber gets the company provisioned right away, with dependencies, a 14-day trial and the welcome email', function () {
     Notification::fake();
     catalogApplication('customers');
     catalogApplication('sales', ['dependencies' => ['customers']]);
     catalogApplication('finance');
 
-    $this->post('/cadastro', signupData(['modules' => ['sales'], 'company_document' => '11.222.333/0001-81']))->assertRedirect(route('verification.notice'));
+    $this->post('/cadastro', signupData(['modules' => ['sales'], 'company_document' => '11.222.333/0001-81']))->assertRedirect(route('dashboard'));
 
     $user = User::query()->where('email', 'maria@exemplo.test')->sole();
     $this->assertAuthenticatedAs($user);
-    expect($user->hasVerifiedEmail())->toBeFalse()->and(Company::query()->count())->toBe(0);
-    Notification::assertSentTo($user, VerifyEmail::class);
-    $this->get('/dashboard')->assertRedirect(route('verification.notice'));
-
-    verifyEmailOf($user)->assertRedirect();
+    Notification::assertSentToTimes($user, WelcomeNotification::class, 1);
 
     $company = Company::query()->sole();
     expect($company)->name->toBe('Doces da Maria')->document->toBe('11222333000181')->origin->toBe('public')->commercial_status->value->toBe('trial');
@@ -92,6 +82,7 @@ test('a new subscriber verifies the email and gets the company provisioned with 
 
     $this->get('/dashboard')->assertRedirect('/dashboard');
     $this->get('/dashboard')->assertInertia(fn ($page) => $page->component('dashboard')
+        ->where('firstAccess', true)
         ->where('overview.company.id', $company->id)
         ->where('overview.subscription.status', 'trial')
         ->has('overview.applications', 2));
@@ -114,25 +105,27 @@ test('repeating the same signup does not duplicate it and needs the same passwor
     catalogApplication('sales');
     $data = signupData();
 
-    $this->post('/cadastro', $data)->assertRedirect(route('verification.notice'));
+    $this->post('/cadastro', $data)->assertRedirect(route('dashboard'));
     auth()->logout();
-    $this->post('/cadastro', $data)->assertRedirect(route('verification.notice'));
+    $this->post('/cadastro', $data)->assertRedirect(route('dashboard'));
     auth()->logout();
     $this->post('/cadastro', [...$data, 'password' => 'outra-senha-123', 'password_confirmation' => 'outra-senha-123'])->assertSessionHasErrors('email');
 
-    expect(User::query()->count())->toBe(1)->and(Signup::query()->count())->toBe(1);
+    expect(User::query()->count())->toBe(1)->and(Signup::query()->count())->toBe(1)->and(Company::query()->count())->toBe(1);
 });
 
 test('a failed provisioning is retried safely on the next access', function () {
     Notification::fake();
-    $sales = catalogApplication('sales');
-    $this->post('/cadastro', signupData());
-    $user = User::query()->sole();
+    $sales = catalogApplication('sales', ['commercially_available' => false]);
+    $user = User::factory()->create();
+    // Cadastro que não chegou a ser provisionado (por exemplo, a aplicação saiu de venda no meio do caminho).
+    Signup::create([
+        'idempotency_key' => (string) Str::uuid(), 'user_id' => $user->id, 'email' => $user->email, 'company_name' => 'Doces da Maria',
+        'modules' => ['sales'], 'terms_version' => '1', 'accepted_terms_at' => now(), 'status' => Signup::PENDING,
+    ]);
 
-    $sales->update(['commercially_available' => false]);
-    verifyEmailOf($user);
+    $this->actingAs($user)->get('/dashboard')->assertInertia(fn ($page) => $page->where('pendingSignup', true));
     expect(Signup::query()->sole()->status)->toBe('failed')->and(Company::query()->count())->toBe(0);
-    $this->get('/dashboard')->assertInertia(fn ($page) => $page->where('pendingSignup', true));
 
     $sales->update(['commercially_available' => true]);
     $this->get('/dashboard')->assertRedirect('/dashboard');

@@ -6,6 +6,7 @@ use App\Modules\Commercial\Models\ContactRequest;
 use App\Modules\Commercial\Notifications\CompanyCreatedNotification;
 use App\Modules\Commercial\Notifications\CompanyInvitation;
 use App\Modules\Commercial\Services\CompanyProvisioning;
+use App\Modules\Commercial\Services\TrialService;
 use App\Modules\Core\Models\AuditLog;
 use App\Modules\Customers\Enums\CustomerPermission;
 use App\Modules\ModuleManager\Models\CompanyModule;
@@ -64,11 +65,12 @@ test('the contact form stores the request and rejects bots', function () {
 
 test('after the trial the data stays readable but writes are blocked until a contract is registered', function () {
     [$company] = trialCompany();
+    $this->get('/customers')->assertInertia(fn ($page) => $page->where('tenant.blocksWrites', false));
     $this->post('/customers', ['type' => 'individual', 'name' => 'Cliente Antes'])->assertSessionHasNoErrors();
 
     $this->travel(15)->days();
 
-    $this->get('/customers')->assertOk();
+    $this->get('/customers')->assertOk()->assertInertia(fn ($page) => $page->where('tenant.blocksWrites', true));
     $this->post('/customers', ['type' => 'individual', 'name' => 'Cliente Depois'])->assertSessionHasErrors('subscription');
     $this->get('/dashboard')->assertInertia(fn ($page) => $page->where('overview.subscription.status', 'expired')->where('overview.subscription.blocks_writes', true));
     expect(PartyRole::query()->where('company_id', $company->id)->count())->toBe(1);
@@ -210,4 +212,19 @@ test('the expiry routine marks overdue trials without touching contracted compan
 
     expect($company->refresh()->commercial_status->value)->toBe('expired')->and($contracted->refresh()->commercial_status->value)->toBe('active');
     expect(CompanyModule::query()->where('company_id', $company->id)->whereNull('deactivated_at')->count())->toBe(1);
+});
+
+test('a 14-day trial shows 14 days left on the signup day and "last day" at the end', function () {
+    $this->travelTo(now('America/Sao_Paulo')->setTime(15, 30));
+    [$company] = trialCompany(['customers'], 14);
+    $trials = app(TrialService::class);
+
+    expect($trials->summary($company->refresh())['days_left'])->toBe(14);
+
+    $this->travelTo($company->trial_ends_at->copy()->setTimezone($company->timezone)->setTime(9, 0));
+    expect($trials->summary($company)['days_left'])->toBe(0);
+
+    $this->travelTo($company->trial_ends_at->copy()->addMinute());
+    expect($trials->summary($company)['days_left'])->toBeNull()
+        ->and($trials->summary($company)['blocks_writes'])->toBeTrue();
 });

@@ -24,6 +24,8 @@ type Item = {
     service_code: string | null;
     service_city_code: string | null;
     tax_unit: string | null;
+    ibs_cbs_cst: string | null;
+    ibs_cbs_classification: string | null;
 };
 
 type Field = Exclude<
@@ -40,6 +42,8 @@ const GOODS: [Field, string][] = [
     ['pis_situation', 'PIS'],
     ['cofins_situation', 'COFINS'],
     ['tax_unit', 'Un. tributável'],
+    ['ibs_cbs_cst', 'CST IBS/CBS'],
+    ['ibs_cbs_classification', 'cClassTrib'],
 ];
 const SERVICES: [Field, string][] = [
     ['service_code', 'Item LC 116'],

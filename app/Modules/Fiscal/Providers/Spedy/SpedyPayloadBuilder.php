@@ -94,7 +94,8 @@ class SpedyPayloadBuilder
         $sefaz = $production ? 'production' : 'development';
 
         return [
-            'general' => ['allowDuplicateFederalTaxNumbers' => true, 'allowMultipleInvoiceModelsPerOrder' => false, 'decimalPrecision' => 2],
+            // Campos da Reforma Tributária só com o envio definido pelo contador.
+            'general' => ['allowDuplicateFederalTaxNumbers' => true, 'allowMultipleInvoiceModelsPerOrder' => false, 'decimalPrecision' => 2, 'taxReformFieldsEnabled' => $setting->ibsCbsMode() === FiscalSetting::IBS_CBS_SEND],
             'productInvoice' => ['series' => $setting->seriesFor(DocumentType::Nfe), 'environmentType' => $sefaz],
             // NFS-e em homologação: Simulação da Spedy, pois a maioria das prefeituras não oferece homologação funcional.
             'serviceInvoice' => ['series' => $setting->seriesFor(DocumentType::Nfse), 'environmentType' => $production ? 'production' : 'simulation', 'issueType' => ($setting->nfse['issue_type'] ?? 'annfs') === 'normal' ? 'normal' : 'annfs'],
@@ -158,6 +159,7 @@ class SpedyPayloadBuilder
             $problems[] = 'Informe o tipo de tributação da NFS-e nas configurações fiscais.';
         }
 
+        $ibsCbs = $this->serviceIbsCbs($setting, $problems);
         $this->guard($problems);
 
         $payload = [
@@ -176,6 +178,10 @@ class SpedyPayloadBuilder
 
         if (filled($document->notes)) {
             $payload['additionalInformation'] = Str::limit((string) $document->notes, 5000, '');
+        }
+
+        if ($ibsCbs !== null) {
+            $payload['ibsCbs'] = $ibsCbs;
         }
 
         $cityCode = $this->digits((string) ($tax['city_code'] ?? $setting->city_code));
@@ -328,6 +334,20 @@ class SpedyPayloadBuilder
             }
 
             $taxes = ['icms' => ['origin' => (int) $origin, $simples ? 'csosn' : 'cst' => (int) $icms], 'pis' => ['cst' => (int) $pis], 'cofins' => ['cst' => (int) $cofins]];
+
+            // IBS/CBS: somente CST e classificação tributária informados pelo contador (do item ou do padrão). Base,
+            // alíquotas e valores não são calculados por aproximação; o que mais for exigido entra após a homologação.
+            if ($setting->ibsCbsMode() === FiscalSetting::IBS_CBS_SEND) {
+                $ibsCst = $this->digits(($item['ibs_cbs_cst'] ?? null) ?: ($setting->ibs_cbs['cst'] ?? null));
+                $ibsClass = $this->digits(($item['ibs_cbs_classification'] ?? null) ?: ($setting->ibs_cbs['classification'] ?? null));
+
+                if (strlen($ibsCst) !== 3 || strlen($ibsClass) !== 6) {
+                    $problems[] = "Informe o CST (3 dígitos) e a classificação tributária (cClassTrib, 6 dígitos) do IBS/CBS de \"{$name}\" ou nos padrões fiscais.";
+                } else {
+                    $taxes['ibsCbs'] = ['cst' => (int) $ibsCst, 'classification' => (int) $ibsClass];
+                }
+            }
+
             $items[] = array_filter([
                 'code' => (string) (($item['code'] ?? null) ?: $line),
                 'description' => $name,
@@ -349,6 +369,31 @@ class SpedyPayloadBuilder
         }
 
         return $items;
+    }
+
+    /**
+     * Bloco `ibsCbs` da NFS-e (nível da nota), só com o envio definido pelo contador.
+     *
+     * @param  list<string>  $problems
+     * @return array<string, mixed>|null
+     */
+    private function serviceIbsCbs(FiscalSetting $setting, array &$problems): ?array
+    {
+        if ($setting->ibsCbsMode() !== FiscalSetting::IBS_CBS_SEND) {
+            return null;
+        }
+
+        $cst = $this->digits($setting->ibs_cbs['nfse_cst'] ?? null);
+        $classification = $this->digits($setting->ibs_cbs['nfse_classification'] ?? null);
+        $indicator = $this->digits($setting->ibs_cbs['nfse_operation_indicator'] ?? null);
+
+        if (strlen($cst) !== 3 || strlen($classification) !== 6 || $indicator === '') {
+            $problems[] = 'Informe CST (3 dígitos), classificação tributária (6 dígitos) e indicador da operação do IBS/CBS da NFS-e nas configurações fiscais.';
+
+            return null;
+        }
+
+        return ['cst' => (int) $cst, 'classification' => (int) $classification, 'operationIndicatorCode' => $indicator, 'isPersonalUse' => false];
     }
 
     /** @return list<array{method: string, amount: float}> */

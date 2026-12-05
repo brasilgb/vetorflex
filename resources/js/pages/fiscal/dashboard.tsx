@@ -1,4 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
+import FiscalChecklist from '@/components/fiscal/fiscal-checklist';
 import { fiscalBreadcrumb } from '@/components/fiscal/fiscal-nav';
 import {
     FiscalEnvironmentBadge,
@@ -9,15 +10,22 @@ import { Button } from '@/components/ui/button';
 import { useTenant } from '@/hooks/use-tenant';
 import { formatMoney } from '@/lib/decimal';
 import { dashboard, reconcile, settings } from '@/routes/fiscal';
+import { index as disablements } from '@/routes/fiscal/disablements';
 import { create, index, show } from '@/routes/fiscal/documents';
 import { index as reports } from '@/routes/fiscal/reports';
 import { reprocess } from '@/routes/fiscal/webhook-events';
-import type { FiscalDocument, FiscalReadiness, Option } from '@/types';
+import type {
+    FiscalChecklistStep,
+    FiscalDocument,
+    FiscalReadiness,
+    Option,
+} from '@/types';
 
 export default function FiscalDashboard({
     indicators,
     statuses,
     readiness,
+    checklist,
     environment,
     attention,
     failedEvents,
@@ -32,6 +40,7 @@ export default function FiscalDashboard({
     };
     statuses: Option[];
     readiness: FiscalReadiness[];
+    checklist: FiscalChecklistStep[];
     environment: string;
     attention: FiscalDocument[];
     failedEvents: {
@@ -46,6 +55,7 @@ export default function FiscalDashboard({
         settings: boolean;
         reprocess: boolean;
         reports: boolean;
+        disablements: boolean;
     };
 }) {
     const { formatDateTime } = useTenant();
@@ -83,6 +93,13 @@ export default function FiscalDashboard({
                                 <Link href={reports()}>Relatórios</Link>
                             </Button>
                         )}
+                        {abilities.disablements && (
+                            <Button variant="outline" asChild>
+                                <Link href={disablements()}>
+                                    Inutilizar numeração
+                                </Link>
+                            </Button>
+                        )}
                         {abilities.create && (
                             <Button asChild>
                                 <Link href={create()}>Novo documento</Link>
@@ -115,6 +132,19 @@ export default function FiscalDashboard({
                         </div>
                     ))}
                 </dl>
+
+                {abilities.settings &&
+                    checklist.some(
+                        (step) =>
+                            step.status === 'pending' ||
+                            step.status === 'attention',
+                    ) && (
+                        <FiscalChecklist
+                            steps={checklist}
+                            linkToSettings
+                            compact
+                        />
+                    )}
 
                 <section
                     aria-label="Prontidão para emissão"

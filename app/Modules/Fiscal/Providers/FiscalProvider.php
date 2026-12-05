@@ -4,6 +4,7 @@ namespace App\Modules\Fiscal\Providers;
 
 use App\Modules\Fiscal\Data\FiscalCapabilities;
 use App\Modules\Fiscal\Data\ProviderDocument;
+use App\Modules\Fiscal\Enums\DocumentType;
 use App\Modules\Fiscal\Models\FiscalDocument;
 use App\Modules\Fiscal\Models\FiscalSetting;
 use Carbon\CarbonImmutable;
@@ -46,6 +47,44 @@ interface FiscalProvider
     public function find(FiscalSetting $setting, FiscalDocument $document): ?ProviderDocument;
 
     public function cancel(FiscalSetting $setting, FiscalDocument $document, string $reason): ProviderDocument;
+
+    /** Carta de correção (somente NF-e autorizada). A SEFAZ considera apenas a mais recente, que substitui as demais. */
+    public function correct(FiscalSetting $setting, FiscalDocument $document, string $letter): void;
+
+    /**
+     * Eventos de carta de correção da nota no provedor (evidência do registro na SEFAZ), dos mais recentes para os
+     * mais antigos.
+     *
+     * @return list<array{id: string, date: CarbonImmutable|null, protocol: string|null, code: string|null, message: string|null, has_xml: bool}>
+     */
+    public function correctionEvents(FiscalSetting $setting, FiscalDocument $document): array;
+
+    /** XML (`procEventoNFe`) ou PDF de uma carta de correção registrada. */
+    public function correctionFile(FiscalSetting $setting, FiscalDocument $document, string $eventId, string $format): string;
+
+    /**
+     * Inutilização de uma faixa de numeração da NF-e ou da NFC-e.
+     *
+     * @return array{reference: string|null, status: string, protocol: string|null, message: string|null, series: int|null, initial_number: int|null, final_number: int|null, environment: string|null}
+     */
+    public function disableNumbers(FiscalSetting $setting, DocumentType $type, int $series, int $from, int $until, string $reason): array;
+
+    /**
+     * Situação atual de uma inutilização já identificada no provedor.
+     *
+     * @return array{reference: string|null, status: string, protocol: string|null, message: string|null, series: int|null, initial_number: int|null, final_number: int|null, environment: string|null}
+     */
+    public function findDisablement(FiscalSetting $setting, DocumentType $type, string $reference): array;
+
+    /**
+     * Inutilizações solicitadas desde a data informada (para localizar um envio sem resposta).
+     *
+     * @return list<array{reference: string|null, status: string, protocol: string|null, message: string|null, series: int|null, initial_number: int|null, final_number: int|null, environment: string|null}>
+     */
+    public function searchDisablements(FiscalSetting $setting, DocumentType $type, CarbonImmutable $since): array;
+
+    /** XML homologado da inutilização (`procInutNFe`). */
+    public function disablementXml(FiscalSetting $setting, DocumentType $type, string $reference): string;
 
     public function download(FiscalSetting $setting, FiscalDocument $document, string $format): string;
 

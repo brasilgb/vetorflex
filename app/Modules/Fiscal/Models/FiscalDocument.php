@@ -48,6 +48,9 @@ use LogicException;
  * @property CarbonImmutable|null $submitted_at
  * @property CarbonImmutable|null $cancelled_at
  * @property string|null $cancel_reason
+ * @property string|null $correction_letter
+ * @property int $correction_count
+ * @property CarbonImmutable|null $corrected_at
  * @property string|null $error_message
  * @property string|null $xml_path
  * @property string|null $pdf_path
@@ -61,14 +64,25 @@ use LogicException;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Collection<int, FiscalDocumentEvent> $events
+ * @property-read Collection<int, FiscalDocumentCorrection> $corrections
  */
 class FiscalDocument extends Model
 {
+    /**
+     * Conteúdo e identificação fiscal que não mudam depois que a autoridade fiscal se manifestou (autorizado,
+     * denegado, cancelamento solicitado ou cancelado). Correções posteriores só por carta de correção ou nova nota.
+     */
+    public const IMMUTABLE_AFTER_AUTHORIZATION = [
+        'company_id', 'local_number', 'type', 'origin', 'origin_type', 'origin_id', 'provider', 'environment', 'integration_id', 'receiver_party_id',
+        'receiver', 'items', 'tax_data', 'description', 'notes', 'payment_method', 'items_total', 'discount_total', 'total', 'provider_reference',
+        'number', 'series', 'access_key', 'authorization_protocol', 'issued_at',
+    ];
+
     protected $fillable = [
         'company_id', 'local_number', 'type', 'status', 'origin', 'origin_type', 'origin_id', 'origin_label', 'provider', 'environment', 'integration_id',
         'receiver_party_id', 'receiver', 'items', 'tax_data', 'description', 'notes', 'payment_method', 'items_total', 'discount_total', 'total',
         'provider_reference', 'provider_status', 'number', 'series', 'access_key', 'authorization_protocol', 'issued_at', 'submitted_at', 'cancelled_at',
-        'cancel_reason', 'error_message', 'xml_path', 'pdf_path', 'xml_sha256', 'pdf_sha256', 'request_summary', 'response_summary', 'idempotency_key',
+        'cancel_reason', 'correction_letter', 'correction_count', 'corrected_at', 'error_message', 'xml_path', 'pdf_path', 'xml_sha256', 'pdf_sha256', 'request_summary', 'response_summary', 'idempotency_key',
         'created_by', 'created_by_name',
     ];
 
@@ -77,6 +91,15 @@ class FiscalDocument extends Model
         static::deleting(function (FiscalDocument $document): void {
             if ($document->status !== FiscalStatus::Draft) {
                 throw new LogicException('Documentos fiscais transmitidos não podem ser excluídos.');
+            }
+        });
+        static::updating(function (FiscalDocument $document): void {
+            $original = FiscalStatus::tryFrom((string) $document->getRawOriginal('status'));
+
+            if ($original !== null && $original->isFinalized() && $document->isDirty(self::IMMUTABLE_AFTER_AUTHORIZATION)) {
+                $fields = implode(', ', array_keys(array_intersect_key($document->getDirty(), array_flip(self::IMMUTABLE_AFTER_AUTHORIZATION))));
+
+                throw new LogicException("Documento fiscal {$original->label()} não pode ter os dados alterados ({$fields}).");
             }
         });
     }
@@ -96,6 +119,8 @@ class FiscalDocument extends Model
             'issued_at' => 'datetime',
             'submitted_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'corrected_at' => 'datetime',
+            'correction_count' => 'integer',
             'request_summary' => 'array',
             'response_summary' => 'array',
         ];
@@ -105,6 +130,12 @@ class FiscalDocument extends Model
     public function events(): HasMany
     {
         return $this->hasMany(FiscalDocumentEvent::class);
+    }
+
+    /** @return HasMany<FiscalDocumentCorrection, $this> */
+    public function corrections(): HasMany
+    {
+        return $this->hasMany(FiscalDocumentCorrection::class);
     }
 
     public function hasFiles(): bool

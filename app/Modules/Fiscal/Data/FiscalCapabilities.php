@@ -6,7 +6,7 @@ use App\Modules\Fiscal\Enums\DocumentType;
 
 /**
  * Capacidades efetivamente implementadas por um provedor fiscal. A interface só oferece o que estiver declarado.
- * Contingência e carta de correção não são declaradas enquanto não houver implementação e validação.
+ * Contingência não é declarada enquanto não houver implementação e validação.
  */
 readonly class FiscalCapabilities
 {
@@ -21,6 +21,7 @@ readonly class FiscalCapabilities
         public bool $issuerRegistration = false,
         public bool $certificateUpload = false,
         public bool $correctionLetter = false,
+        public bool $disablement = false,
         public bool $contingency = false,
     ) {}
 
@@ -42,6 +43,7 @@ readonly class FiscalCapabilities
             'issuer_registration' => $this->issuerRegistration,
             'certificate_upload' => $this->certificateUpload,
             'correction_letter' => $this->correctionLetter,
+            'disablement' => $this->disablement,
             'contingency' => $this->contingency,
         ];
     }

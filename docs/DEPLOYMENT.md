@@ -1,7 +1,7 @@
 # Implantação e rollback
 
 Guia para publicar o VetorFlex em produção. Nenhum deploy foi executado até a OMNICHANNEL-12; publicar exige
-autorização do proprietário. O roteiro de conferência está em `PRODUCTION-CHECKLIST.md` e parte dele é verificada por
+autorização do proprietário. O roteiro de conferência está em `VETORFLEX-CHECKLIST-PRODUCAO.md` e parte dele é verificada por
 `php artisan vetorflex:production-check`.
 
 ## Requisitos
@@ -14,20 +14,20 @@ autorização do proprietário. O roteiro de conferência está em `PRODUCTION-C
 
 ## Variáveis de ambiente (produção)
 
-| Variável                                                   | Valor recomendado                                             | Observação                                                                                                                      |
-| ---------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `APP_ENV` / `APP_DEBUG`                                    | `production` / `false`                                        | Nunca `true` em produção.                                                                                                       |
-| `APP_URL`                                                  | `https://<domínio>`                                           | Usado nos links de e-mail (verificação, redefinição de senha) e nas URLs de webhook.                                            |
-| `APP_KEY`                                                  | `php artisan key:generate --show` (uma vez)                   | Criptografa credenciais, CSC e chaves de integração. **Perder a chave torna esses dados ilegíveis**; guarde-a fora do servidor. |
-| `APP_LOCALE` / `APP_FALLBACK_LOCALE`                       | `pt_BR` / `en`                                                |                                                                                                                                 |
-| `DB_*`                                                     | Usuário próprio da aplicação, sem privilégios de superusuário |                                                                                                                                 |
-| `QUEUE_CONNECTION`                                         | `redis`                                                       | Transmissão fiscal, webhooks e arquivos rodam na fila.                                                                          |
-| `CACHE_STORE` / `SESSION_DRIVER`                           | `redis`                                                       |                                                                                                                                 |
-| `SESSION_SECURE_COOKIE`                                    | `true`                                                        | Exige HTTPS.                                                                                                                    |
-| `MAIL_*`                                                   | SMTP transacional com SPF, DKIM e DMARC no domínio            | **Obrigatório**: sem e-mail, o cadastro público não conclui (verificação) e a redefinição de senha não funciona.                |
-| `COMMERCIAL_CONTACT_EMAIL` / `COMMERCIAL_CONTACT_WHATSAPP` | Canais comerciais reais                                       | Sem eles, a página pública mostra apenas o formulário.                                                                          |
-| `COMMERCIAL_TRIAL_DAYS`                                    | `14`                                                          |                                                                                                                                 |
-| `FISCAL_STORAGE_ROOT`                                      | Volume persistente com backup                                 | XML e PDF fiscais (guarda obrigatória).                                                                                         |
+| Variável                                                   | Valor recomendado                                             | Observação                                                                                                                             |
+| ---------------------------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `APP_ENV` / `APP_DEBUG`                                    | `production` / `false`                                        | Nunca `true` em produção.                                                                                                              |
+| `APP_URL`                                                  | `https://<domínio>`                                           | Usado nos links de e-mail (redefinição de senha, convite, confirmação do responsável fiscal) e nas URLs de webhook.                    |
+| `APP_KEY`                                                  | `php artisan key:generate --show` (uma vez)                   | Criptografa credenciais, CSC e chaves de integração. **Perder a chave torna esses dados ilegíveis**; guarde-a fora do servidor.        |
+| `APP_LOCALE` / `APP_FALLBACK_LOCALE`                       | `pt_BR` / `en`                                                |                                                                                                                                        |
+| `DB_*`                                                     | Usuário próprio da aplicação, sem privilégios de superusuário |                                                                                                                                        |
+| `QUEUE_CONNECTION`                                         | `redis`                                                       | Transmissão fiscal, webhooks e arquivos rodam na fila.                                                                                 |
+| `CACHE_STORE` / `SESSION_DRIVER`                           | `redis`                                                       |                                                                                                                                        |
+| `SESSION_SECURE_COOKIE`                                    | `true`                                                        | Exige HTTPS.                                                                                                                           |
+| `MAIL_*`                                                   | SMTP transacional com SPF, DKIM e DMARC no domínio            | **Obrigatório**: sem e-mail não há boas-vindas, convites, avisos de teste, redefinição de senha nem confirmação do responsável fiscal. |
+| `COMMERCIAL_CONTACT_EMAIL` / `COMMERCIAL_CONTACT_WHATSAPP` | Canais comerciais reais                                       | Sem eles, a página pública mostra apenas o formulário.                                                                                 |
+| `COMMERCIAL_TRIAL_DAYS`                                    | `14`                                                          |                                                                                                                                        |
+| `FISCAL_STORAGE_ROOT`                                      | Volume persistente com backup                                 | XML e PDF fiscais (guarda obrigatória).                                                                                                |
 
 Credenciais de provedores (Efí, Spedy) **não** ficam no `.env`:
 

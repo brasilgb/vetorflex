@@ -1,5 +1,7 @@
 # Checklist de implantação — VetorFlex
 
+> **Histórico.** Substituído por `VETORFLEX-CHECKLIST-PRODUCAO.md` (RELEASE-01, 05/12/2026), que inclui o cadastro sem verificação de e-mail, a liberação fiscal por tipo e o sinal de vida do agendador e do worker.
+
 Criado na OMNICHANNEL-12 e revisado na OMNICHANNEL-13. Complementa `PRODUCTION-DEPLOYMENT.md` (roteiro na infra-abrasil), `BACKUP-RESTORE.md` e `DEPLOYMENT.md` (procedimentos detalhados, rollback e restauração).
 
 > **Separação obrigatória.** Publicar a _plataforma_ (página comercial, cadastro, teste, módulos de gestão) é diferente de liberar as _integrações reais_. Emissão fiscal (Spedy) e cobrança Pix (Efí) continuam bloqueadas até a homologação descrita na seção 8, mesmo com a plataforma no ar.

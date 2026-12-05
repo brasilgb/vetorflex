@@ -21,16 +21,11 @@ use Inertia\Response;
  */
 class DashboardController extends Controller
 {
-    private const FIRST_ACCESS = 'vetorflex.first_access';
+    public const FIRST_ACCESS = 'vetorflex.first_access';
 
     public function __invoke(Request $request, TenantContext $tenants, SignupService $signups, SubscriberOverview $overview, BiService $bi): Response|RedirectResponse
     {
         $user = $request->user();
-
-        // Retorno da verificação de e-mail (`?verified=1`): mostra as boas-vindas no primeiro acesso ao painel.
-        if ($request->boolean('verified')) {
-            $request->session()->flash(self::FIRST_ACCESS, true);
-        }
 
         $provisioned = $signups->provisionPendingFor($user);
         $companies = $tenants->companiesFor($user);

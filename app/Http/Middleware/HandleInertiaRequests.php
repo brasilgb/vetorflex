@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Modules\Commercial\Services\TrialService;
 use App\Modules\Tenancy\Services\TenantContext;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -50,9 +51,13 @@ class HandleInertiaRequests extends Middleware
                 'companies' => $request->user() ? $tenantContext->companiesFor($request->user())->map->only(['id', 'name'])->values() : [],
                 'modules' => $activeCompany ? $tenantContext->enabledModules($request)->map->only(['identifier', 'name'])->values() : [],
                 'permissions' => $tenantContext->permissions($request),
+                // Teste encerrado: consulta liberada, gravação recusada pelo ResolveTenant. A área logada mostra o aviso.
+                'blocksWrites' => $activeCompany !== null && app(TrialService::class)->blocksWrites($activeCompany),
                 'canManageTeam' => in_array($tenantContext->membership($request)?->role?->value, ['owner', 'administrator'], true),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            // Canal de ajuda da área logada (menu do usuário): e-mail de contato configurado ou o formulário da página pública.
+            'support' => ['email' => $request->user() ? config('commercial.contact.email') : null],
         ];
     }
 }

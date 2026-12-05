@@ -572,7 +572,7 @@ function fiscalReady(Company $company, array $overrides = []): SimulatedSpedy
         'platform_credentials' => ['owner_api_key' => 'chave-titular-teste', 'webhook_secret' => 'whsec_'.base64_encode('segredo-simulado-de-webhook-32b!')],
     ]);
     FiscalSetting::query()->updateOrCreate(['company_id' => $company->id], [
-        'legal_name' => 'Empresa Teste LTDA', 'trade_name' => 'Empresa Teste', 'cnpj' => '11222333000181',
+        'legal_name' => 'Empresa Teste LTDA', 'trade_name' => 'Empresa Teste', 'cnpj' => '11222333000181', 'state_registration' => '110042490114',
         'address' => ['street' => 'Rua Teste', 'number' => '10', 'district' => 'Centro', 'postal_code' => '01001000', 'city' => 'São Paulo', 'state' => 'SP'],
         'city_code' => '3550308', 'tax_regime' => 'simplesNacional', 'provider' => 'spedy', 'environment' => 'homologation',
         'enabled_types' => ['nfse', 'nfe', 'nfce'], 'series' => ['nfse' => '1', 'nfe' => '1', 'nfce' => '1'],

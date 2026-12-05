@@ -50,9 +50,11 @@ export default function SubscriptionNotice({
                 aria-hidden="true"
             />
             Período de teste:{' '}
-            {subscription.days_left === 1
-                ? 'resta 1 dia'
-                : `restam ${subscription.days_left} dias`}
+            {subscription.days_left === 0
+                ? 'último dia'
+                : subscription.days_left === 1
+                  ? 'resta 1 dia'
+                  : `restam ${subscription.days_left} dias`}
             {subscription.trial_ends_at &&
                 ` (até ${formatDateTime(subscription.trial_ends_at)})`}
             . Nenhuma cobrança é feita automaticamente.

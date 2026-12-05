@@ -3,7 +3,6 @@
 namespace App\Providers;
 
 use App\Models\User;
-use App\Modules\Commercial\Listeners\ProvisionVerifiedSignup;
 use App\Modules\Core\Bi\BiRegistry;
 use App\Modules\Customers\Bi\CustomersBiProvider;
 use App\Modules\Finance\Bi\FinanceBiProvider;
@@ -40,9 +39,7 @@ use App\Modules\Sales\Services\SaleReceivables;
 use App\Modules\Tenancy\Models\Company;
 use App\Policies\Modules\Tenancy\Policies\CompanyPolicy;
 use Carbon\CarbonImmutable;
-use Illuminate\Auth\Events\Verified;
 use Illuminate\Auth\Notifications\ResetPassword;
-use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -99,20 +96,12 @@ class AppServiceProvider extends ServiceProvider
         Event::listen([SaleConfirmed::class, SaleCancelled::class, SaleReturnRegistered::class, SaleBalanceClosed::class, SaleFulfillmentReversed::class], SyncSaleReceivables::class);
         Event::listen([PurchaseConfirmed::class, PurchaseCancelled::class, PurchaseReturnRegistered::class, PurchaseBalanceClosed::class, PurchaseReceiptReversed::class], SyncPurchaseObligations::class);
         Event::listen([PosSaleCompleted::class, PosRefundIssued::class, PosCashMovementRecorded::class], SyncPosOperations::class);
-        Event::listen(Verified::class, ProvisionVerifiedSignup::class);
         Event::listen([PaymentReceived::class, PaymentRefundConfirmed::class], SyncPaymentOperations::class);
     }
 
-    /** E-mails de verificação e de redefinição de senha com a identidade e o idioma do VetorFlex. */
+    /** E-mail de redefinição de senha com a identidade e o idioma do VetorFlex. */
     protected function configureAuthMail(): void
     {
-        VerifyEmail::toMailUsing(fn (User $notifiable, string $url): MailMessage => (new MailMessage)
-            ->subject('Confirme seu e-mail no VetorFlex')
-            ->greeting("Falta pouco, {$notifiable->name}!")
-            ->line('Confirme seu endereço de e-mail para ativar a conta. Logo em seguida, o ambiente da sua empresa é criado com as aplicações escolhidas.')
-            ->action('Confirmar e-mail', $url)
-            ->line('O link vale por '.config('auth.verification.expire', 60).' minutos. Se você não criou uma conta no VetorFlex, ignore esta mensagem.'));
-
         ResetPassword::toMailUsing(function (User $notifiable, string $token): MailMessage {
             $minutes = (int) config('auth.passwords.'.config('auth.defaults.passwords').'.expire', 60);
 

@@ -40,7 +40,7 @@ use Illuminate\Validation\ValidationException;
  */
 class FiscalDocumentService
 {
-    private const ITEM_FIELDS = ['product_variant_id', 'code', 'description', 'quantity', 'unit', 'unit_price', 'discount', 'gtin', 'is_service', 'ncm', 'cest', 'cfop', 'origin', 'icms_situation', 'pis_situation', 'cofins_situation', 'service_code', 'tax_unit'];
+    private const ITEM_FIELDS = ['product_variant_id', 'code', 'description', 'quantity', 'unit', 'unit_price', 'discount', 'gtin', 'is_service', 'ncm', 'cest', 'cfop', 'origin', 'icms_situation', 'pis_situation', 'cofins_situation', 'service_code', 'tax_unit', 'ibs_cbs_cst', 'ibs_cbs_classification'];
 
     public function __construct(
         private FiscalModule $module,
@@ -265,8 +265,11 @@ class FiscalDocumentService
         return DB::transaction(fn (): FiscalDocument => $this->apply(FiscalDocument::query()->lockForUpdate()->findOrFail($document->id), $remote, null, 'transmissão'));
     }
 
-    /** Consulta o provedor (sem acionar a autoridade fiscal) e aplica a situação. */
-    public function refresh(FiscalDocument $document, ?User $user = null): FiscalDocument
+    /**
+     * Consulta o provedor (sem acionar a autoridade fiscal) e aplica a situação. Com `$strict`, uma falha do provedor
+     * é relançada (webhook na fila: a nova tentativa acontece em vez de a notificação ser dada como processada).
+     */
+    public function refresh(FiscalDocument $document, ?User $user = null, bool $strict = false): FiscalDocument
     {
         if ($document->status === FiscalStatus::Draft || $document->submitted_at === null) {
             return $document;
@@ -279,6 +282,10 @@ class FiscalDocumentService
         } catch (FiscalProviderException $exception) {
             if ($user !== null) {
                 throw ValidationException::withMessages(['provider' => $exception->getMessage()]);
+            }
+
+            if ($strict) {
+                throw $exception;
             }
 
             return $document;
@@ -393,15 +400,27 @@ class FiscalDocumentService
      */
     public function apply(FiscalDocument $document, ProviderDocument $remote, ?User $user, string $source): FiscalDocument
     {
+        $mismatch = $this->mismatch($document, $remote);
+
+        if ($mismatch !== null) {
+            // Retorno de outra nota, empresa ou ambiente: nada é aplicado, e o histórico registra a divergência.
+            $this->event($document, 'provider_mismatch', "Retorno do provedor ignorado ({$source}): {$mismatch}", null, null, $user);
+            $this->audit->record('fiscal.provider_mismatch', Company::query()->findOrFail($document->company_id), $user, $document, ['source' => $source, 'reason' => $mismatch]);
+
+            return $document;
+        }
+
         $from = $document->status;
         $to = $remote->status;
+        // Depois da manifestação da autoridade, a identificação fiscal só é completada, nunca substituída.
+        $identity = fn (string $field, ?string $value): ?string => $from->isFinalized() && $document->getAttribute($field) !== null ? null : $value;
         $fields = array_filter([
-            'provider_reference' => $document->provider_reference ?? $remote->reference,
+            'provider_reference' => $document->provider_reference === null ? $remote->reference : null,
             'provider_status' => $remote->providerStatus !== '' ? $remote->providerStatus : null,
-            'number' => $remote->number,
-            'series' => $remote->series,
-            'access_key' => $remote->accessKey,
-            'authorization_protocol' => $remote->protocol,
+            'number' => $identity('number', $remote->number),
+            'series' => $identity('series', $remote->series),
+            'access_key' => $identity('access_key', $remote->accessKey),
+            'authorization_protocol' => $identity('authorization_protocol', $remote->protocol),
             'response_summary' => $remote->summary !== [] ? $remote->summary : null,
         ], fn (mixed $value): bool => $value !== null);
 
@@ -449,6 +468,36 @@ class FiscalDocumentService
         }
 
         return $document;
+    }
+
+    /**
+     * Divergência entre o retorno e o documento: outra referência no provedor, outro identificador de integração,
+     * outro emitente ou outro ambiente. Nulo quando o retorno pertence ao documento.
+     */
+    private function mismatch(FiscalDocument $document, ProviderDocument $remote): ?string
+    {
+        if ($document->provider_reference !== null && $remote->reference !== null && $remote->reference !== $document->provider_reference) {
+            return 'referência do provedor diferente da registrada no documento.';
+        }
+
+        $integrationId = $remote->summary['integrationId'] ?? null;
+
+        if (is_string($integrationId) && $integrationId !== '' && $integrationId !== $document->integration_id) {
+            return 'identificador de integração de outro documento.';
+        }
+
+        $cnpj = FiscalSetting::query()->where('company_id', $document->company_id)->value('cnpj');
+
+        if ($remote->issuerTaxNumber !== null && $cnpj !== null && $remote->issuerTaxNumber !== $cnpj) {
+            return 'CNPJ do emitente diferente do cadastro da empresa.';
+        }
+
+        // Spedy: `production` só em produção; `development` (SEFAZ) e `simulation` (NFS-e) só em homologação.
+        if ($remote->environment !== null && $document->environment !== null && ($remote->environment === 'production') !== ($document->environment === 'production')) {
+            return "ambiente do provedor ({$remote->environment}) diferente do documento ({$document->environment}).";
+        }
+
+        return null;
     }
 
     /** Documento ativo da mesma origem e tipo impede outro (o rejeitado deve ser corrigido e reenviado). */
@@ -533,7 +582,7 @@ class FiscalDocumentService
         $item['discount'] = CommercialMath::money((string) (($item['discount'] ?? null) ?: '0'));
         $item['is_service'] = (bool) ($item['is_service'] ?? false);
 
-        foreach (['ncm', 'cest', 'cfop', 'gtin'] as $digits) {
+        foreach (['ncm', 'cest', 'cfop', 'gtin', 'ibs_cbs_cst', 'ibs_cbs_classification'] as $digits) {
             $item[$digits] = filled($item[$digits] ?? null) ? preg_replace('/\D+/', '', (string) $item[$digits]) : null;
         }
 

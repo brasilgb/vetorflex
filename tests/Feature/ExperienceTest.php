@@ -13,9 +13,7 @@ use App\Modules\Commercial\Services\TrialService;
 use App\Modules\ModuleManager\Models\PlatformModule;
 use App\Modules\Tenancy\Models\Company;
 use Illuminate\Auth\Notifications\ResetPassword;
-use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 /*
@@ -121,23 +119,16 @@ test('an expired trial has its own screen and active subscriptions are sent back
         ->where('company.name', 'Loja Experiência')->where('subscription.status', 'expired')->where('applications', ['Sales']));
 });
 
-test('a public signup sends the verification email in Portuguese and the welcome message exactly once', function () {
+test('a public signup sends the welcome message exactly once, confirming the signup', function () {
     Notification::fake();
     experienceModule('sales');
 
     $this->post('/cadastro', [
         'name' => 'Ana', 'email' => 'ana@exemplo.test', 'password' => 'senha-segura-123', 'password_confirmation' => 'senha-segura-123',
         'company_name' => 'Ateliê da Ana', 'modules' => ['sales'], 'accept_terms' => true, 'idempotency_key' => (string) Str::uuid(),
-    ])->assertRedirect(route('verification.notice'));
+    ])->assertRedirect(route('dashboard'));
     $user = User::query()->where('email', 'ana@exemplo.test')->sole();
 
-    Notification::assertSentTo($user, VerifyEmail::class, function (VerifyEmail $notification) use ($user): bool {
-        $mail = $notification->toMail($user);
-
-        return $mail->subject === 'Confirme seu e-mail no VetorFlex' && $mail->actionText === 'Confirmar e-mail';
-    });
-
-    $this->actingAs($user)->get(URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => $user->id, 'hash' => sha1($user->email)]));
     $this->get('/dashboard');
     $this->get('/dashboard')->assertInertia(fn ($page) => $page->component('dashboard')->where('overview.company.name', 'Ateliê da Ana'));
     $this->get('/dashboard');
@@ -147,10 +138,15 @@ test('a public signup sends the verification email in Portuguese and the welcome
     expect(Signup::query()->sole()->status)->toBe(Signup::PROVISIONED);
 });
 
-test('the first panel visit after verification shows the welcome state', function () {
-    [$company, $owner] = experienceCompany();
+test('the first panel visit after the signup shows the welcome state only once', function () {
+    experienceModule('sales');
 
-    $this->actingAs($owner)->get('/dashboard?verified=1')->assertRedirect('/dashboard');
+    $this->post('/cadastro', [
+        'name' => 'Ana', 'email' => 'ana@exemplo.test', 'password' => 'senha-segura-123', 'password_confirmation' => 'senha-segura-123',
+        'company_name' => 'Ateliê da Ana', 'modules' => ['sales'], 'accept_terms' => true, 'idempotency_key' => (string) Str::uuid(),
+    ])->assertRedirect(route('dashboard'));
+
+    $this->get('/dashboard')->assertRedirect('/dashboard');
     $this->get('/dashboard')->assertInertia(fn ($page) => $page->component('dashboard')->where('firstAccess', true));
     $this->get('/dashboard')->assertInertia(fn ($page) => $page->where('firstAccess', false));
 });
