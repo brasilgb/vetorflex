@@ -29,6 +29,10 @@ class TrialService
             return CommercialStatus::Expired;
         }
 
+        if ($company->commercial_status === CommercialStatus::Active && $company->subscription_paid_until?->isPast()) {
+            return CommercialStatus::Expired;
+        }
+
         return $company->commercial_status;
     }
 

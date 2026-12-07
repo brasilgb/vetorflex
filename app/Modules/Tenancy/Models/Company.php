@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $trial_ends_at
  * @property CarbonImmutable|null $trial_reminder_sent_at
  * @property CarbonImmutable|null $trial_ended_notified_at
+ * @property CarbonImmutable|null $subscription_paid_until
  * @property CarbonImmutable|null $contracted_at
  * @property string $origin `public`, `admin` ou `demo`.
  * @property string|null $provisioning_key
@@ -40,7 +41,7 @@ class Company extends Model
 
     protected function casts(): array
     {
-        return ['settings' => 'array', 'commercial_status' => CommercialStatus::class, 'trial_started_at' => 'datetime', 'trial_ends_at' => 'datetime', 'trial_reminder_sent_at' => 'datetime', 'trial_ended_notified_at' => 'datetime', 'contracted_at' => 'datetime'];
+        return ['settings' => 'array', 'commercial_status' => CommercialStatus::class, 'trial_started_at' => 'datetime', 'trial_ends_at' => 'datetime', 'trial_reminder_sent_at' => 'datetime', 'trial_ended_notified_at' => 'datetime', 'contracted_at' => 'datetime', 'subscription_paid_until' => 'immutable_datetime'];
     }
 
     /** @return BelongsToMany<User, $this, CompanyMembership, 'pivot'> */
@@ -78,11 +79,14 @@ class Company extends Model
         match ($status) {
             CommercialStatus::Trial => $query->where('commercial_status', CommercialStatus::Trial)
                 ->where(fn (Builder $trial) => $trial->whereNull('trial_ends_at')->orWhere('trial_ends_at', '>=', $now)),
-            CommercialStatus::Active => $query->where('commercial_status', CommercialStatus::Active),
+            CommercialStatus::Active => $query->where('commercial_status', CommercialStatus::Active)
+                ->where(fn (Builder $active) => $active->whereNull('subscription_paid_until')->orWhere('subscription_paid_until', '>=', $now)),
             CommercialStatus::Expired => $query->where(fn (Builder $expired) => $expired
                 ->where('commercial_status', CommercialStatus::Expired)
                 ->orWhere(fn (Builder $overdue) => $overdue->where('commercial_status', CommercialStatus::Trial)
-                    ->whereNotNull('trial_ends_at')->where('trial_ends_at', '<', $now))),
+                    ->whereNotNull('trial_ends_at')->where('trial_ends_at', '<', $now))
+                ->orWhere(fn (Builder $overdue) => $overdue->where('commercial_status', CommercialStatus::Active)
+                    ->where('subscription_paid_until', '<', $now))),
         };
     }
 
@@ -93,7 +97,7 @@ class Company extends Model
      */
     public static function effectiveCommercialStatusSql(): string
     {
-        return "CASE WHEN commercial_status = 'trial' AND trial_ends_at IS NOT NULL AND trial_ends_at < ? THEN 'expired' ELSE commercial_status END";
+        return "CASE WHEN commercial_status = 'trial' AND trial_ends_at IS NOT NULL AND trial_ends_at < ? THEN 'expired' WHEN commercial_status = 'active' AND subscription_paid_until < ? THEN 'expired' ELSE commercial_status END";
     }
 
     /**
