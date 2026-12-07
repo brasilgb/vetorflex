@@ -9,7 +9,7 @@ import { useTenant } from '@/hooks/use-tenant';
 import { formatDate } from '@/lib/date';
 import { formatMoney } from '@/lib/decimal';
 import { dashboard } from '@/routes/sales';
-import { create, exportMethod, index, show } from '@/routes/sales/orders';
+import { create, edit, exportMethod, index, show } from '@/routes/sales/orders';
 import type { NamedRecord, Option, Paginated, SaleOrderSummary } from '@/types';
 
 type Filters = Partial<
@@ -184,6 +184,9 @@ export default function SaleOrders({
                                 <th className="p-3">Responsável</th>
                                 <th className="p-3">Situação</th>
                                 <th className="p-3 text-right">Total</th>
+                                <th scope="col" className="p-3 text-right">
+                                    Ações
+                                </th>
                             </tr>
                         </thead>
                         <tbody>
@@ -191,7 +194,7 @@ export default function SaleOrders({
                                 <tr>
                                     <td
                                         className="p-6 text-center text-muted-foreground"
-                                        colSpan={6}
+                                        colSpan={7}
                                     >
                                         Nenhuma venda encontrada.
                                     </td>
@@ -236,6 +239,22 @@ export default function SaleOrders({
                                     </td>
                                     <td className="p-3 text-right whitespace-nowrap">
                                         {formatMoney(order.total)}
+                                    </td>
+                                    <td className="p-3 text-right">
+                                        {order.status.value === 'draft' && can('sales.update') && (
+                                            <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    asChild
+                                                >
+                                                <Link
+                                                    href={edit(order.id)}
+                                                    aria-label={`Editar #${order.number}`}
+                                                >
+                                                    Editar
+                                                </Link>
+                                            </Button>
+                                        )}
                                     </td>
                                 </tr>
                             ))}
