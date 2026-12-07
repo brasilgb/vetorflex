@@ -16,16 +16,19 @@ import {
     UsersRound,
     Wallet,
 } from 'lucide-react';
+import { useEffect } from 'react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
 import {
     Sidebar,
     SidebarContent,
-    SidebarFooter,
+    SidebarGroup,
+    SidebarGroupLabel,
     SidebarHeader,
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    useSidebar,
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { useTenant } from '@/hooks/use-tenant';
@@ -114,6 +117,10 @@ import { index as platformUsers } from '@/routes/root-admin/users';
 import type { Auth, NavItem } from '@/types';
 
 export function AppSidebar() {
+    const { setOpenMobile } = useSidebar();
+
+    useEffect(() => router.on('navigate', () => setOpenMobile(false)), [setOpenMobile]);
+
     const tenant = useTenant();
     const { isCurrentOrParentUrl } = useCurrentUrl();
     const { auth } = usePage<{ auth: Auth }>().props;
@@ -577,24 +584,28 @@ export function AppSidebar() {
 
             <SidebarContent>
                 <NavMain items={mainNavItems} />
+                <SidebarGroup className="sticky bottom-0 mt-auto bg-sidebar">
+                    <SidebarGroupLabel>Conta</SidebarGroupLabel>
+                    <SidebarMenu>
+                        <SidebarMenuItem>
+                            <SidebarMenuButton
+                                asChild
+                                isActive={isCurrentOrParentUrl('/conta/')}
+                                tooltip="Minha conta"
+                            >
+                                <Link
+                                    href={accountProfile()}
+                                    data-test="sidebar-my-account"
+                                    onClick={() => setOpenMobile(false)}
+                                >
+                                    <UserRound />
+                                    <span>Minha conta</span>
+                                </Link>
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                    </SidebarMenu>
+                </SidebarGroup>
             </SidebarContent>
-
-            <SidebarFooter>
-                <SidebarMenu>
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={isCurrentOrParentUrl(accountProfile())}
-                            tooltip="Minha conta"
-                        >
-                            <Link href={accountProfile()} prefetch>
-                                <UserRound />
-                                <span>Minha conta</span>
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                </SidebarMenu>
-            </SidebarFooter>
         </Sidebar>
     );
 }

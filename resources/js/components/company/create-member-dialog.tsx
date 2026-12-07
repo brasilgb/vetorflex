@@ -64,8 +64,8 @@ export default function CreateMemberDialog({
                 >
                     <DialogTitle>Cadastrar usuário</DialogTitle>
                     <DialogDescription>
-                        O usuário entra sem permissões; depois do cadastro, use
-                        o botão Permissões para liberar o acesso. Se o e-mail já
+                        O usuário entra sem permissões; depois do cadastro, configure
+                        as permissões na lista de usuários. Se o e-mail já
                         tiver conta na plataforma, ela é apenas vinculada à
                         empresa e a senha atual é mantida.
                     </DialogDescription>

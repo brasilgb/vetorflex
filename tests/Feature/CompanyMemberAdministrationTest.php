@@ -250,3 +250,76 @@ test('a user without any company has no team management and still reaches My acc
     $this->actingAs($user)->get('/conta/dados')->assertOk();
     $this->actingAs($user)->get('/company/members')->assertForbidden();
 });
+
+test('removing a user deletes only the current company membership and records the action', function () {
+    $company = Company::factory()->create();
+    $other = Company::factory()->create();
+    [$owner] = memberOf($company, 'owner');
+    [$operator] = memberOf($company, 'operator');
+    $operator->companies()->attach($other, ['role' => 'operator', 'is_active' => true, 'permissions' => []]);
+
+    $this->actingAs($owner)->withSession(['active_company_id' => $company->id])
+        ->delete("/company/members/{$operator->id}")
+        ->assertSessionHasNoErrors();
+
+    expect(membershipState($company, $operator))->toBeNull()
+        ->and(membershipState($other, $operator)->is_active)->toBeTrue()
+        ->and($operator->fresh())->not->toBeNull();
+    expect(AuditLog::query()->where('event', 'company.member_removed')->sole())
+        ->user_id->toBe($owner->id)
+        ->company_id->toBe($company->id)
+        ->auditable_id->toBe($operator->id);
+});
+
+test('removal protects owners and root admins even on a direct request', function () {
+    $company = Company::factory()->create();
+    [$owner] = memberOf($company, 'owner');
+    [$otherOwner] = memberOf($company, 'owner');
+    [$rootAdmin] = memberOf($company, 'operator');
+    $rootAdmin->update(['is_root_admin' => true]);
+
+    foreach ([$owner, $otherOwner, $rootAdmin] as $protected) {
+        $this->actingAs($owner)->withSession(['active_company_id' => $company->id])
+            ->delete("/company/members/{$protected->id}")
+            ->assertSessionHasErrors(['member']);
+
+        expect(membershipState($company, $protected))->not->toBeNull();
+    }
+});
+
+test('removal rejects users from another tenant and operators acting on colleagues', function () {
+    $company = Company::factory()->create();
+    $other = Company::factory()->create();
+    [$owner] = memberOf($company, 'owner');
+    [$operator] = memberOf($company, 'operator');
+    [$outsider] = memberOf($other, 'operator');
+
+    $this->actingAs($owner)->withSession(['active_company_id' => $company->id])
+        ->delete("/company/members/{$outsider->id}")->assertNotFound();
+
+    $this->actingAs($operator)->withSession(['active_company_id' => $company->id])
+        ->delete("/company/members/{$owner->id}")->assertForbidden();
+
+    expect(membershipState($other, $outsider))->not->toBeNull()
+        ->and(membershipState($company, $owner))->not->toBeNull();
+});
+
+test('the initial owner can edit their own data and return to the users table', function () {
+    $company = Company::factory()->create();
+    [$owner] = memberOf($company, 'owner');
+    [$operator] = memberOf($company, 'operator');
+    $operatorName = $operator->name;
+
+    $this->actingAs($owner)->withSession(['active_company_id' => $company->id])
+        ->patch('/company/members/my-profile', [
+            'name' => 'Proprietário atualizado',
+            'email' => 'proprietario-atualizado@example.test',
+            'member' => $operator->id,
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('company.members.index'));
+
+    expect($owner->refresh())->name->toBe('Proprietário atualizado')
+        ->email->toBe('proprietario-atualizado@example.test');
+    expect($operator->refresh()->name)->toBe($operatorName);
+});

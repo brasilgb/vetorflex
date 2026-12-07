@@ -9,7 +9,7 @@ import { useTenant } from '@/hooks/use-tenant';
 import { formatDate } from '@/lib/date';
 import { formatMoney } from '@/lib/decimal';
 import { dashboard } from '@/routes/sales';
-import { create, index, show } from '@/routes/sales/quotes';
+import { create, edit, index, show } from '@/routes/sales/quotes';
 import type { NamedRecord, Option, Paginated, SaleQuoteSummary } from '@/types';
 
 type Filters = Partial<
@@ -161,6 +161,9 @@ export default function SaleQuotes({
                                 <th className="p-3">Validade</th>
                                 <th className="p-3">Situação</th>
                                 <th className="p-3 text-right">Total</th>
+                                <th scope="col" className="p-3 text-right">
+                                    Ações
+                                </th>
                             </tr>
                         </thead>
                         <tbody>
@@ -168,7 +171,7 @@ export default function SaleQuotes({
                                 <tr>
                                     <td
                                         className="p-6 text-center text-muted-foreground"
-                                        colSpan={6}
+                                        colSpan={7}
                                     >
                                         Nenhum orçamento encontrado.
                                     </td>
@@ -205,6 +208,23 @@ export default function SaleQuotes({
                                     </td>
                                     <td className="p-3 text-right whitespace-nowrap">
                                         {formatMoney(quote.total)}
+                                    </td>
+                                    <td className="p-3 text-right">
+                                        {quote.status.value === 'draft' &&
+                                            can('sales.manage_quotes') && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    asChild
+                                                >
+                                                    <Link
+                                                        href={edit(quote.id)}
+                                                        aria-label={`Editar #${quote.number}`}
+                                                    >
+                                                        Editar
+                                                    </Link>
+                                                </Button>
+                                            )}
                                     </td>
                                 </tr>
                             ))}
