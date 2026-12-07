@@ -1,646 +1,646 @@
 {
-  "screens": [
-    {
-      "slug": "empresas",
-      "viewport": "desktop",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "empresas-desktop-light.png"
-    },
-    {
-      "slug": "administradores",
-      "viewport": "desktop",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/administrators",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "administradores-desktop-light.png"
-    },
-    {
-      "slug": "pagamentos",
-      "viewport": "desktop",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/payments",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "pagamentos-desktop-light.png"
-    },
-    {
-      "slug": "modulos",
-      "viewport": "desktop",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/modules",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "modulos-desktop-light.png"
-    },
-    {
-      "slug": "visao-geral",
-      "viewport": "desktop",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "visao-geral-desktop-light.png"
-    },
-    {
-      "slug": "central-fiscal",
-      "viewport": "desktop",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/fiscal",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "central-fiscal-desktop-light.png"
-    },
-    {
-      "slug": "empresa-detalhes",
-      "viewport": "desktop",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=details",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "empresa-detalhes-desktop-light.png"
-    },
-    {
-      "slug": "empresa-modulos",
-      "viewport": "desktop",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=modules",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "empresa-modulos-desktop-light.png"
-    },
-    {
-      "slug": "empresa-usuarios",
-      "viewport": "desktop",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=users",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "empresa-usuarios-desktop-light.png"
-    },
-    {
-      "slug": "empresa-plano",
-      "viewport": "desktop",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=subscription",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "empresa-plano-desktop-light.png"
-    },
-    {
-      "slug": "empresa-pagamentos",
-      "viewport": "desktop",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=payments",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "empresa-pagamentos-desktop-light.png"
-    },
-    {
-      "slug": "empresa-fiscal",
-      "viewport": "desktop",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=fiscal",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "empresa-fiscal-desktop-light.png"
-    },
-    {
-      "slug": "empresa-historico",
-      "viewport": "desktop",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=history",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "empresa-historico-desktop-light.png"
-    },
-    {
-      "slug": "empresas",
-      "viewport": "desktop",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "empresas-desktop-dark.png"
-    },
-    {
-      "slug": "administradores",
-      "viewport": "desktop",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/administrators",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "administradores-desktop-dark.png"
-    },
-    {
-      "slug": "pagamentos",
-      "viewport": "desktop",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/payments",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "pagamentos-desktop-dark.png"
-    },
-    {
-      "slug": "modulos",
-      "viewport": "desktop",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/modules",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "modulos-desktop-dark.png"
-    },
-    {
-      "slug": "visao-geral",
-      "viewport": "desktop",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "visao-geral-desktop-dark.png"
-    },
-    {
-      "slug": "central-fiscal",
-      "viewport": "desktop",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/fiscal",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "central-fiscal-desktop-dark.png"
-    },
-    {
-      "slug": "empresa-detalhes",
-      "viewport": "desktop",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=details",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "empresa-detalhes-desktop-dark.png"
-    },
-    {
-      "slug": "empresa-modulos",
-      "viewport": "desktop",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=modules",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "empresa-modulos-desktop-dark.png"
-    },
-    {
-      "slug": "empresa-usuarios",
-      "viewport": "desktop",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=users",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "empresa-usuarios-desktop-dark.png"
-    },
-    {
-      "slug": "empresa-plano",
-      "viewport": "desktop",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=subscription",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "empresa-plano-desktop-dark.png"
-    },
-    {
-      "slug": "empresa-pagamentos",
-      "viewport": "desktop",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=payments",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "empresa-pagamentos-desktop-dark.png"
-    },
-    {
-      "slug": "empresa-fiscal",
-      "viewport": "desktop",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=fiscal",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "empresa-fiscal-desktop-dark.png"
-    },
-    {
-      "slug": "empresa-historico",
-      "viewport": "desktop",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=history",
-      "scrollWidth": 1440,
-      "clientWidth": 1440,
-      "horizontal": 0,
-      "file": "empresa-historico-desktop-dark.png"
-    },
-    {
-      "slug": "empresas",
-      "viewport": "mobile",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "empresas-mobile-light.png"
-    },
-    {
-      "slug": "administradores",
-      "viewport": "mobile",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/administrators",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "administradores-mobile-light.png"
-    },
-    {
-      "slug": "pagamentos",
-      "viewport": "mobile",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/payments",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "pagamentos-mobile-light.png"
-    },
-    {
-      "slug": "modulos",
-      "viewport": "mobile",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/modules",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "modulos-mobile-light.png"
-    },
-    {
-      "slug": "visao-geral",
-      "viewport": "mobile",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "visao-geral-mobile-light.png"
-    },
-    {
-      "slug": "central-fiscal",
-      "viewport": "mobile",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/fiscal",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "central-fiscal-mobile-light.png"
-    },
-    {
-      "slug": "empresa-detalhes",
-      "viewport": "mobile",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=details",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "empresa-detalhes-mobile-light.png"
-    },
-    {
-      "slug": "empresa-modulos",
-      "viewport": "mobile",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=modules",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "empresa-modulos-mobile-light.png"
-    },
-    {
-      "slug": "empresa-usuarios",
-      "viewport": "mobile",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=users",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "empresa-usuarios-mobile-light.png"
-    },
-    {
-      "slug": "empresa-plano",
-      "viewport": "mobile",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=subscription",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "empresa-plano-mobile-light.png"
-    },
-    {
-      "slug": "empresa-pagamentos",
-      "viewport": "mobile",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=payments",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "empresa-pagamentos-mobile-light.png"
-    },
-    {
-      "slug": "empresa-fiscal",
-      "viewport": "mobile",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=fiscal",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "empresa-fiscal-mobile-light.png"
-    },
-    {
-      "slug": "empresa-historico",
-      "viewport": "mobile",
-      "theme": "light",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=history",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "empresa-historico-mobile-light.png"
-    },
-    {
-      "slug": "empresas",
-      "viewport": "mobile",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "empresas-mobile-dark.png"
-    },
-    {
-      "slug": "administradores",
-      "viewport": "mobile",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/administrators",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "administradores-mobile-dark.png"
-    },
-    {
-      "slug": "pagamentos",
-      "viewport": "mobile",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/payments",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "pagamentos-mobile-dark.png"
-    },
-    {
-      "slug": "modulos",
-      "viewport": "mobile",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/modules",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "modulos-mobile-dark.png"
-    },
-    {
-      "slug": "visao-geral",
-      "viewport": "mobile",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "visao-geral-mobile-dark.png"
-    },
-    {
-      "slug": "central-fiscal",
-      "viewport": "mobile",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/fiscal",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "central-fiscal-mobile-dark.png"
-    },
-    {
-      "slug": "empresa-detalhes",
-      "viewport": "mobile",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=details",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "empresa-detalhes-mobile-dark.png"
-    },
-    {
-      "slug": "empresa-modulos",
-      "viewport": "mobile",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=modules",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "empresa-modulos-mobile-dark.png"
-    },
-    {
-      "slug": "empresa-usuarios",
-      "viewport": "mobile",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=users",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "empresa-usuarios-mobile-dark.png"
-    },
-    {
-      "slug": "empresa-plano",
-      "viewport": "mobile",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=subscription",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "empresa-plano-mobile-dark.png"
-    },
-    {
-      "slug": "empresa-pagamentos",
-      "viewport": "mobile",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=payments",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "empresa-pagamentos-mobile-dark.png"
-    },
-    {
-      "slug": "empresa-fiscal",
-      "viewport": "mobile",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=fiscal",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "empresa-fiscal-mobile-dark.png"
-    },
-    {
-      "slug": "empresa-historico",
-      "viewport": "mobile",
-      "theme": "dark",
-      "status": 200,
-      "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=history",
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "horizontal": 0,
-      "file": "empresa-historico-mobile-dark.png"
-    }
-  ],
-  "interactions": [
-    {
-      "step": "empresas: linhas sem filtro",
-      "value": 20
-    },
-    {
-      "step": "busca \"Oficina\"",
-      "url": "http://127.0.0.1:8000/rootadmin/companies",
-      "rows": 20
-    },
-    {
-      "step": "filtro comercial trial",
-      "rows": 9,
-      "footer": null
-    },
-    {
-      "step": "ordenação nome desc: primeira",
-      "value": "Ótica Visão"
-    },
-    {
-      "step": "paginação próxima",
-      "url": "http://127.0.0.1:8000/rootadmin/companies",
-      "rows": 20
-    },
-    {
-      "step": "menu de ações visível",
-      "value": true
-    },
-    {
-      "step": "menu fecha com Escape",
-      "value": false
-    },
-    {
-      "step": "teclado: foco após Tab na busca",
-      "value": "SELECT:companies-commercial"
-    },
-    {
-      "step": "validação e-mail duplicado (admin)",
-      "value": "E-mail\n\nJá existe um usuário com este e-mail. O painel não eleva usuários existentes."
-    },
-    {
-      "step": "abas da empresa",
-      "value": [
-        "Dados cadastrais",
-        "Módulos",
-        "Usuários e permissões",
-        "Plano e assinatura",
-        "Pagamentos",
-        "Fiscal",
-        "Histórico"
-      ]
-    },
-    {
-      "step": "aba Módulos ativa",
-      "value": "true"
-    },
-    {
-      "step": "aba Fiscal ativa",
-      "value": "true"
-    },
-    {
-      "step": "central fiscal: painel lateral aberto",
-      "value": true
-    },
-    {
-      "step": "central fiscal: painel fecha com Escape",
-      "value": false
-    }
-  ],
-  "errors": []
+    "screens": [
+        {
+            "slug": "empresas",
+            "viewport": "desktop",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "empresas-desktop-light.png"
+        },
+        {
+            "slug": "administradores",
+            "viewport": "desktop",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/administrators",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "administradores-desktop-light.png"
+        },
+        {
+            "slug": "pagamentos",
+            "viewport": "desktop",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/payments",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "pagamentos-desktop-light.png"
+        },
+        {
+            "slug": "modulos",
+            "viewport": "desktop",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/modules",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "modulos-desktop-light.png"
+        },
+        {
+            "slug": "visao-geral",
+            "viewport": "desktop",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "visao-geral-desktop-light.png"
+        },
+        {
+            "slug": "central-fiscal",
+            "viewport": "desktop",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/fiscal",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "central-fiscal-desktop-light.png"
+        },
+        {
+            "slug": "empresa-detalhes",
+            "viewport": "desktop",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=details",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "empresa-detalhes-desktop-light.png"
+        },
+        {
+            "slug": "empresa-modulos",
+            "viewport": "desktop",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=modules",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "empresa-modulos-desktop-light.png"
+        },
+        {
+            "slug": "empresa-usuarios",
+            "viewport": "desktop",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=users",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "empresa-usuarios-desktop-light.png"
+        },
+        {
+            "slug": "empresa-plano",
+            "viewport": "desktop",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=subscription",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "empresa-plano-desktop-light.png"
+        },
+        {
+            "slug": "empresa-pagamentos",
+            "viewport": "desktop",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=payments",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "empresa-pagamentos-desktop-light.png"
+        },
+        {
+            "slug": "empresa-fiscal",
+            "viewport": "desktop",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=fiscal",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "empresa-fiscal-desktop-light.png"
+        },
+        {
+            "slug": "empresa-historico",
+            "viewport": "desktop",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=history",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "empresa-historico-desktop-light.png"
+        },
+        {
+            "slug": "empresas",
+            "viewport": "desktop",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "empresas-desktop-dark.png"
+        },
+        {
+            "slug": "administradores",
+            "viewport": "desktop",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/administrators",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "administradores-desktop-dark.png"
+        },
+        {
+            "slug": "pagamentos",
+            "viewport": "desktop",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/payments",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "pagamentos-desktop-dark.png"
+        },
+        {
+            "slug": "modulos",
+            "viewport": "desktop",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/modules",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "modulos-desktop-dark.png"
+        },
+        {
+            "slug": "visao-geral",
+            "viewport": "desktop",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "visao-geral-desktop-dark.png"
+        },
+        {
+            "slug": "central-fiscal",
+            "viewport": "desktop",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/fiscal",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "central-fiscal-desktop-dark.png"
+        },
+        {
+            "slug": "empresa-detalhes",
+            "viewport": "desktop",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=details",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "empresa-detalhes-desktop-dark.png"
+        },
+        {
+            "slug": "empresa-modulos",
+            "viewport": "desktop",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=modules",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "empresa-modulos-desktop-dark.png"
+        },
+        {
+            "slug": "empresa-usuarios",
+            "viewport": "desktop",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=users",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "empresa-usuarios-desktop-dark.png"
+        },
+        {
+            "slug": "empresa-plano",
+            "viewport": "desktop",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=subscription",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "empresa-plano-desktop-dark.png"
+        },
+        {
+            "slug": "empresa-pagamentos",
+            "viewport": "desktop",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=payments",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "empresa-pagamentos-desktop-dark.png"
+        },
+        {
+            "slug": "empresa-fiscal",
+            "viewport": "desktop",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=fiscal",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "empresa-fiscal-desktop-dark.png"
+        },
+        {
+            "slug": "empresa-historico",
+            "viewport": "desktop",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=history",
+            "scrollWidth": 1440,
+            "clientWidth": 1440,
+            "horizontal": 0,
+            "file": "empresa-historico-desktop-dark.png"
+        },
+        {
+            "slug": "empresas",
+            "viewport": "mobile",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "empresas-mobile-light.png"
+        },
+        {
+            "slug": "administradores",
+            "viewport": "mobile",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/administrators",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "administradores-mobile-light.png"
+        },
+        {
+            "slug": "pagamentos",
+            "viewport": "mobile",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/payments",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "pagamentos-mobile-light.png"
+        },
+        {
+            "slug": "modulos",
+            "viewport": "mobile",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/modules",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "modulos-mobile-light.png"
+        },
+        {
+            "slug": "visao-geral",
+            "viewport": "mobile",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "visao-geral-mobile-light.png"
+        },
+        {
+            "slug": "central-fiscal",
+            "viewport": "mobile",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/fiscal",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "central-fiscal-mobile-light.png"
+        },
+        {
+            "slug": "empresa-detalhes",
+            "viewport": "mobile",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=details",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "empresa-detalhes-mobile-light.png"
+        },
+        {
+            "slug": "empresa-modulos",
+            "viewport": "mobile",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=modules",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "empresa-modulos-mobile-light.png"
+        },
+        {
+            "slug": "empresa-usuarios",
+            "viewport": "mobile",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=users",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "empresa-usuarios-mobile-light.png"
+        },
+        {
+            "slug": "empresa-plano",
+            "viewport": "mobile",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=subscription",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "empresa-plano-mobile-light.png"
+        },
+        {
+            "slug": "empresa-pagamentos",
+            "viewport": "mobile",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=payments",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "empresa-pagamentos-mobile-light.png"
+        },
+        {
+            "slug": "empresa-fiscal",
+            "viewport": "mobile",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=fiscal",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "empresa-fiscal-mobile-light.png"
+        },
+        {
+            "slug": "empresa-historico",
+            "viewport": "mobile",
+            "theme": "light",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=history",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "empresa-historico-mobile-light.png"
+        },
+        {
+            "slug": "empresas",
+            "viewport": "mobile",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "empresas-mobile-dark.png"
+        },
+        {
+            "slug": "administradores",
+            "viewport": "mobile",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/administrators",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "administradores-mobile-dark.png"
+        },
+        {
+            "slug": "pagamentos",
+            "viewport": "mobile",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/payments",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "pagamentos-mobile-dark.png"
+        },
+        {
+            "slug": "modulos",
+            "viewport": "mobile",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/modules",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "modulos-mobile-dark.png"
+        },
+        {
+            "slug": "visao-geral",
+            "viewport": "mobile",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "visao-geral-mobile-dark.png"
+        },
+        {
+            "slug": "central-fiscal",
+            "viewport": "mobile",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/fiscal",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "central-fiscal-mobile-dark.png"
+        },
+        {
+            "slug": "empresa-detalhes",
+            "viewport": "mobile",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=details",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "empresa-detalhes-mobile-dark.png"
+        },
+        {
+            "slug": "empresa-modulos",
+            "viewport": "mobile",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=modules",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "empresa-modulos-mobile-dark.png"
+        },
+        {
+            "slug": "empresa-usuarios",
+            "viewport": "mobile",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=users",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "empresa-usuarios-mobile-dark.png"
+        },
+        {
+            "slug": "empresa-plano",
+            "viewport": "mobile",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=subscription",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "empresa-plano-mobile-dark.png"
+        },
+        {
+            "slug": "empresa-pagamentos",
+            "viewport": "mobile",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=payments",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "empresa-pagamentos-mobile-dark.png"
+        },
+        {
+            "slug": "empresa-fiscal",
+            "viewport": "mobile",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=fiscal",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "empresa-fiscal-mobile-dark.png"
+        },
+        {
+            "slug": "empresa-historico",
+            "viewport": "mobile",
+            "theme": "dark",
+            "status": 200,
+            "url": "http://127.0.0.1:8000/rootadmin/companies/1?tab=history",
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "horizontal": 0,
+            "file": "empresa-historico-mobile-dark.png"
+        }
+    ],
+    "interactions": [
+        {
+            "step": "empresas: linhas sem filtro",
+            "value": 20
+        },
+        {
+            "step": "busca \"Oficina\"",
+            "url": "http://127.0.0.1:8000/rootadmin/companies",
+            "rows": 20
+        },
+        {
+            "step": "filtro comercial trial",
+            "rows": 9,
+            "footer": null
+        },
+        {
+            "step": "ordenação nome desc: primeira",
+            "value": "Ótica Visão"
+        },
+        {
+            "step": "paginação próxima",
+            "url": "http://127.0.0.1:8000/rootadmin/companies",
+            "rows": 20
+        },
+        {
+            "step": "menu de ações visível",
+            "value": true
+        },
+        {
+            "step": "menu fecha com Escape",
+            "value": false
+        },
+        {
+            "step": "teclado: foco após Tab na busca",
+            "value": "SELECT:companies-commercial"
+        },
+        {
+            "step": "validação e-mail duplicado (admin)",
+            "value": "E-mail\n\nJá existe um usuário com este e-mail. O painel não eleva usuários existentes."
+        },
+        {
+            "step": "abas da empresa",
+            "value": [
+                "Dados cadastrais",
+                "Módulos",
+                "Usuários e permissões",
+                "Plano e assinatura",
+                "Pagamentos",
+                "Fiscal",
+                "Histórico"
+            ]
+        },
+        {
+            "step": "aba Módulos ativa",
+            "value": "true"
+        },
+        {
+            "step": "aba Fiscal ativa",
+            "value": "true"
+        },
+        {
+            "step": "central fiscal: painel lateral aberto",
+            "value": true
+        },
+        {
+            "step": "central fiscal: painel fecha com Escape",
+            "value": false
+        }
+    ],
+    "errors": []
 }

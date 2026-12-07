@@ -26,16 +26,16 @@ Complemento de `ABRASIL-PADRAO-FISCAL-02.md` e `VETORFLEX-PADRONIZACAO-FINAL.md`
 
 ## Telas do RootAdmin (estado atual)
 
-| Tela | Padrão | Observação |
-| --- | --- | --- |
-| `root-admin/companies` | Tabela com busca, filtros, ordenação, paginação e menu | Indicadores em cards no topo |
-| `root-admin/company-show` | Abas por categoria | Novo nesta etapa |
-| `root-admin/fiscal` | Abas; tabela paginada; menu; painel em abas | Painel compartilhado com a página de empresa |
-| `root-admin/administrators` | Tabela | Lista pequena: sem busca, por decisão de escopo |
-| `root-admin/payments` | Indicadores em cards; provedores, falhas e eventos em tabela | |
-| `root-admin/modules` | Tabela; edição comercial em diálogo | |
-| `root-admin/overview` | Indicadores em cards; ranking e atividade em tabela | Resumo "módulos ativos por empresa" permanece em texto |
-| `fiscal/settings` (tenant) | Lista de categorias com situação; edição em painel | Validada visualmente |
+| Tela                        | Padrão                                                       | Observação                                             |
+| --------------------------- | ------------------------------------------------------------ | ------------------------------------------------------ |
+| `root-admin/companies`      | Tabela com busca, filtros, ordenação, paginação e menu       | Indicadores em cards no topo                           |
+| `root-admin/company-show`   | Abas por categoria                                           | Novo nesta etapa                                       |
+| `root-admin/fiscal`         | Abas; tabela paginada; menu; painel em abas                  | Painel compartilhado com a página de empresa           |
+| `root-admin/administrators` | Tabela                                                       | Lista pequena: sem busca, por decisão de escopo        |
+| `root-admin/payments`       | Indicadores em cards; provedores, falhas e eventos em tabela |                                                        |
+| `root-admin/modules`        | Tabela; edição comercial em diálogo                          |                                                        |
+| `root-admin/overview`       | Indicadores em cards; ranking e atividade em tabela          | Resumo "módulos ativos por empresa" permanece em texto |
+| `fiscal/settings` (tenant)  | Lista de categorias com situação; edição em painel           | Validada visualmente                                   |
 
 ## Estados e validações
 

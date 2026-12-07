@@ -699,4 +699,3 @@ export function StatusDialog({ company }: { company: Company }) {
         </Dialog>
     );
 }
-

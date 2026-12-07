@@ -7,16 +7,16 @@ Padrão administrativo aprovado para referência dos demais produtos da família
 
 ## 1. Telas alteradas
 
-| Tela | Mudança |
-| --- | --- |
-| `root-admin/companies` | Tabela com busca, filtros de situação comercial e de aplicação ativa, ordenação por colunas, paginação de 20 no servidor e menu de ações que abre cada categoria. Indicadores em cards. |
-| `root-admin/company-show` (nova rota `rootadmin/companies/{company}`) | Administração por categoria: Dados cadastrais, Módulos, Usuários e permissões, Plano e assinatura, Pagamentos, Fiscal, Histórico. Cada aba reaproveita o que já existe. |
-| `root-admin/administrators` | Lista em `DataTable` (administrador, desde, ações). Revogação e cadastro mantidos. |
-| `root-admin/payments` | Provedores, integrações com falha e eventos em `DataTable`. Indicadores em cards. |
-| `root-admin/modules` | Catálogo em `DataTable` (aplicação, situação, desenvolvimento, valor, ações). Edição comercial mantida. |
-| `root-admin/overview` | Ajuste pontual: "Módulos mais utilizados" e "Atividade recente" viraram tabela. Indicadores permaneceram em cards. |
-| `root-admin/fiscal` | Painel por empresa extraído para componente compartilhado (`components/fiscal/root-admin/company-fiscal-panel.tsx`), reutilizado pela página de detalhe. |
-| `fiscal/settings` (tenant) | Sem alteração nesta rodada. Validada visualmente (ver seção 5). |
+| Tela                                                                  | Mudança                                                                                                                                                                                 |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root-admin/companies`                                                | Tabela com busca, filtros de situação comercial e de aplicação ativa, ordenação por colunas, paginação de 20 no servidor e menu de ações que abre cada categoria. Indicadores em cards. |
+| `root-admin/company-show` (nova rota `rootadmin/companies/{company}`) | Administração por categoria: Dados cadastrais, Módulos, Usuários e permissões, Plano e assinatura, Pagamentos, Fiscal, Histórico. Cada aba reaproveita o que já existe.                 |
+| `root-admin/administrators`                                           | Lista em `DataTable` (administrador, desde, ações). Revogação e cadastro mantidos.                                                                                                      |
+| `root-admin/payments`                                                 | Provedores, integrações com falha e eventos em `DataTable`. Indicadores em cards.                                                                                                       |
+| `root-admin/modules`                                                  | Catálogo em `DataTable` (aplicação, situação, desenvolvimento, valor, ações). Edição comercial mantida.                                                                                 |
+| `root-admin/overview`                                                 | Ajuste pontual: "Módulos mais utilizados" e "Atividade recente" viraram tabela. Indicadores permaneceram em cards.                                                                      |
+| `root-admin/fiscal`                                                   | Painel por empresa extraído para componente compartilhado (`components/fiscal/root-admin/company-fiscal-panel.tsx`), reutilizado pela página de detalhe.                                |
+| `fiscal/settings` (tenant)                                            | Sem alteração nesta rodada. Validada visualmente (ver seção 5).                                                                                                                         |
 
 Componentes compartilhados criados: `components/root-admin/company-dialogs.tsx` (diálogos de empresa, antes internos à página), `components/fiscal/root-admin/company-fiscal-panel.tsx` (painel fiscal por empresa). `components/data-table.tsx` passou a aceitar cabeçalho com conteúdo rico e `aria-sort`.
 
