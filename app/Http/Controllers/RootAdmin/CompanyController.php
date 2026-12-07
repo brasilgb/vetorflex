@@ -70,7 +70,7 @@ class CompanyController extends Controller
             ->when(in_array($commercial, ['trial', 'active', 'expired'], true), fn (Builder $query) => $query->whereEffectiveCommercialStatus(CommercialStatus::from($commercial)))
             ->when($filters['module'] ?? null, fn (Builder $query, int $moduleId) => $query->withActiveModule($moduleId))
             ->when($sort === 'status', fn (Builder $query) => $query->orderBy('status', $direction))
-            ->when($sort === 'commercial', fn (Builder $query) => $query->orderByRaw(Company::effectiveCommercialStatusSql().($direction === 'asc' ? ' ASC' : ' DESC'), [$now]))
+            ->when($sort === 'commercial', fn (Builder $query) => $query->orderByRaw(Company::effectiveCommercialStatusSql().($direction === 'asc' ? ' ASC' : ' DESC'), [$now, $now]))
             ->when($sort === 'trial_ends_at', fn (Builder $query) => $query->orderByRaw($direction === 'asc' ? 'trial_ends_at IS NULL, trial_ends_at ASC' : 'trial_ends_at IS NULL, trial_ends_at DESC'))
             ->when($sort === 'users', fn (Builder $query) => $query->orderBy('users_count', $direction))
             ->when($sort === 'name', fn (Builder $query) => $query->orderBy('name', $direction))
