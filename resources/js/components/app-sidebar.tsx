@@ -30,6 +30,7 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from '@/components/ui/sidebar';
+import { useCurrentUrl } from '@/hooks/use-current-url';
 import { useTenant } from '@/hooks/use-tenant';
 import { dashboard } from '@/routes';
 import { edit as accountProfile } from '@/routes/profile';
@@ -116,17 +117,13 @@ import { index as platformUsers } from '@/routes/root-admin/users';
 import type { Auth, NavItem } from '@/types';
 
 export function AppSidebar() {
-    const tenant = useTenant();
-    const { props, url } = usePage<{ auth: Auth }>();
-    const { auth } = props;
     const { setOpenMobile } = useSidebar();
 
-    // O layout persiste entre as páginas: no celular, o menu (gaveta modal) precisa fechar a cada navegação, senão
-    // continua por cima da página aberta e bloqueia os cliques nela (ex.: "Alterar senha" dentro de Minha conta).
-    useEffect(
-        () => router.on('navigate', () => setOpenMobile(false)),
-        [setOpenMobile],
-    );
+    useEffect(() => router.on('navigate', () => setOpenMobile(false)), [setOpenMobile]);
+
+    const tenant = useTenant();
+    const { isCurrentOrParentUrl } = useCurrentUrl();
+    const { auth } = usePage<{ auth: Auth }>().props;
     // Mesma permissão que cada provider de BI exige no servidor (app/Modules/*/Bi).
     const biItems = (
         [
@@ -587,25 +584,19 @@ export function AppSidebar() {
 
             <SidebarContent>
                 <NavMain items={mainNavItems} />
-
-                {/*
-                 * Minha conta: item próprio no fim do menu principal, para todo usuário autenticado (sem depender de
-                 * perfil, empresa ativa ou módulo). Fica preso à base da área do menu, visível mesmo com o menu longo.
-                 */}
-                <SidebarGroup className="sticky bottom-0 mt-auto border-t border-sidebar-border bg-sidebar px-2 pt-2 pb-2">
+                <SidebarGroup className="sticky bottom-0 mt-auto bg-sidebar">
                     <SidebarGroupLabel>Conta</SidebarGroupLabel>
                     <SidebarMenu>
                         <SidebarMenuItem>
                             <SidebarMenuButton
                                 asChild
-                                isActive={/^\/conta(\/|\?|$)/.test(url)}
-                                tooltip={{ children: 'Minha conta' }}
-                                className="data-[active=true]:[&>svg]:text-sidebar-primary"
+                                isActive={isCurrentOrParentUrl('/conta/')}
+                                tooltip="Minha conta"
                             >
                                 <Link
                                     href={accountProfile()}
-                                    prefetch
                                     data-test="sidebar-my-account"
+                                    onClick={() => setOpenMobile(false)}
                                 >
                                     <UserRound />
                                     <span>Minha conta</span>
