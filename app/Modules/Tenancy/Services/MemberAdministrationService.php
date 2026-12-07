@@ -34,6 +34,7 @@ class MemberAdministrationService
     public function changeRole(Company $company, User $actorUser, ?CompanyMembership $actor, User $target, CompanyRole $role): void
     {
         DB::transaction(function () use ($company, $actorUser, $actor, $target, $role): void {
+            $this->lockCompany($company);
             $membership = $this->lockedMembership($company, $target);
             $this->authorize($actor, $actorUser, $membership, $target);
 
@@ -66,6 +67,7 @@ class MemberAdministrationService
     public function setActive(Company $company, User $actorUser, ?CompanyMembership $actor, User $target, bool $active): void
     {
         DB::transaction(function () use ($company, $actorUser, $actor, $target, $active): void {
+            $this->lockCompany($company);
             $membership = $this->lockedMembership($company, $target);
             $this->authorize($actor, $actorUser, $membership, $target);
 
@@ -87,6 +89,35 @@ class MemberAdministrationService
         });
     }
 
+    public function canRemove(CompanyMembership $actor, User $actorUser, CompanyMembership $membership, User $target): bool
+    {
+        return ! $target->is_root_admin && $this->permissions->canManage($actor, $actorUser, $membership, $target);
+    }
+
+    public function remove(Company $company, User $actorUser, CompanyMembership $actor, User $target): void
+    {
+        DB::transaction(function () use ($company, $actorUser, $actor, $target): void {
+            $this->lockCompany($company);
+            $membership = $this->lockedMembership($company, $target);
+            $target->refresh();
+
+            if (! $this->canRemove($actor, $actorUser, $membership, $target)) {
+                throw ValidationException::withMessages(['member' => 'Você não pode excluir este usuário da empresa.']);
+            }
+
+            if ($membership->is_active && $this->isAdministrative($membership->role)) {
+                $this->guardLastAdministrator($company, $membership);
+            }
+
+            $membership->delete();
+
+            $this->audit->record('company.member_removed', $company, $actorUser, $target, [
+                'user_name' => $target->name,
+                'role' => $membership->role->value,
+            ]);
+        });
+    }
+
     /**
      * Envia o link de redefinição de senha ao próprio e-mail do usuário. Quem administra não define a senha de terceiros.
      */
@@ -102,6 +133,11 @@ class MemberAdministrationService
         }
 
         $this->audit->record('company.member_password_reset_sent', $company, $actorUser, $target, ['user_name' => $target->name]);
+    }
+
+    private function lockCompany(Company $company): void
+    {
+        Company::query()->whereKey($company->id)->lockForUpdate()->firstOrFail();
     }
 
     private function lockedMembership(Company $company, User $target): CompanyMembership
