@@ -1,9 +1,11 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
+import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
 import FormField from '@/components/form-field';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import NativeSelect from '@/components/native-select';
+import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -54,15 +56,27 @@ type HistoryRow = {
 };
 
 
+const passwordFields = [
+    { name: 'current_password', label: 'Senha atual', autoComplete: 'current-password' },
+    { name: 'password', label: 'Nova senha', autoComplete: 'new-password' },
+    { name: 'password_confirmation', label: 'Confirmar nova senha', autoComplete: 'new-password' },
+] as const;
+
 function EditOwnMemberDialog({ member }: { member: Member }) {
     const [open, setOpen] = useState(false);
+    const [editingPassword, setEditingPassword] = useState(false);
     const form = useForm({ name: member.name, email: member.email });
+    const passwordForm = useForm({
+        current_password: '',
+        password: '',
+        password_confirmation: '',
+    });
 
     return (
         <Dialog
             open={open}
             onOpenChange={(nextOpen) => {
-                if (form.processing) {
+                if (form.processing || passwordForm.processing) {
                     return;
                 }
 
@@ -70,6 +84,10 @@ function EditOwnMemberDialog({ member }: { member: Member }) {
                     form.setData({ name: member.name, email: member.email });
                     form.clearErrors();
                 }
+
+                setEditingPassword(false);
+                passwordForm.reset();
+                passwordForm.clearErrors();
 
                 setOpen(nextOpen);
             }}
@@ -80,46 +98,99 @@ function EditOwnMemberDialog({ member }: { member: Member }) {
                 </Button>
             </DialogTrigger>
             <DialogContent>
-                <DialogTitle>Editar usuário</DialogTitle>
+                <DialogTitle>{editingPassword ? 'Alterar senha' : 'Editar usuário'}</DialogTitle>
                 <DialogDescription>{member.role.label}</DialogDescription>
-                <form
-                    className="space-y-4"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        form.patch(myProfile.url(), {
-                            preserveScroll: true,
-                            onSuccess: () => setOpen(false),
-                        });
-                    }}
-                >
-                    <FormField id="edit-own-name" label="Nome" error={form.errors.name}>
-                        <Input
-                            id="edit-own-name"
-                            autoComplete="name"
-                            required
-                            value={form.data.name}
-                            onChange={(event) => form.setData('name', event.target.value)}
-                        />
-                    </FormField>
-                    <FormField id="edit-own-email" label="E-mail" error={form.errors.email}>
-                        <Input
-                            id="edit-own-email"
-                            autoComplete="email"
-                            type="email"
-                            required
-                            value={form.data.email}
-                            onChange={(event) => form.setData('email', event.target.value)}
-                        />
-                    </FormField>
-                    <DialogFooter>
-                        <DialogClose asChild>
-                            <Button type="button" variant="outline" disabled={form.processing}>
-                                Cancelar
+                {editingPassword ? (
+                    <form
+                        className="space-y-4"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            passwordForm.put(SecurityController.update.url(), {
+                                preserveScroll: true,
+                                onSuccess: () => {
+                                    setEditingPassword(false);
+                                    setOpen(false);
+                                },
+                                onFinish: () => passwordForm.reset(),
+                            });
+                        }}
+                    >
+                        {passwordFields.map(({ name, label, autoComplete }) => (
+                            <FormField key={name} id={`edit-own-${name}`} label={label} error={passwordForm.errors[name]}>
+                                <PasswordInput
+                                    id={`edit-own-${name}`}
+                                    autoComplete={autoComplete}
+                                    required
+                                    disabled={passwordForm.processing}
+                                    value={passwordForm.data[name]}
+                                    onChange={(event) => passwordForm.setData(name, event.target.value)}
+                                />
+                            </FormField>
+                        ))}
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={passwordForm.processing}
+                                onClick={() => {
+                                    passwordForm.reset();
+                                    passwordForm.clearErrors();
+                                    setEditingPassword(false);
+                                }}
+                            >
+                                Voltar
                             </Button>
-                        </DialogClose>
-                        <Button disabled={form.processing}>Salvar dados</Button>
-                    </DialogFooter>
-                </form>
+                            <Button disabled={passwordForm.processing}>Salvar senha</Button>
+                        </DialogFooter>
+                    </form>
+                ) : (
+                    <form
+                        className="space-y-4"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            form.patch(myProfile.url(), {
+                                preserveScroll: true,
+                                onSuccess: () => setOpen(false),
+                            });
+                        }}
+                    >
+                        <FormField id="edit-own-name" label="Nome" error={form.errors.name}>
+                            <Input
+                                id="edit-own-name"
+                                autoComplete="name"
+                                required
+                                value={form.data.name}
+                                onChange={(event) => form.setData('name', event.target.value)}
+                            />
+                        </FormField>
+                        <FormField id="edit-own-email" label="E-mail" error={form.errors.email}>
+                            <Input
+                                id="edit-own-email"
+                                autoComplete="email"
+                                type="email"
+                                required
+                                value={form.data.email}
+                                onChange={(event) => form.setData('email', event.target.value)}
+                            />
+                        </FormField>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={form.processing}
+                            onClick={() => setEditingPassword(true)}
+                        >
+                            Alterar senha
+                        </Button>
+                        <DialogFooter>
+                            <DialogClose asChild>
+                                <Button type="button" variant="outline" disabled={form.processing}>
+                                    Cancelar
+                                </Button>
+                            </DialogClose>
+                            <Button disabled={form.processing}>Salvar dados</Button>
+                        </DialogFooter>
+                    </form>
+                )}
             </DialogContent>
         </Dialog>
     );
