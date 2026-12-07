@@ -56,7 +56,7 @@ class ProfileController extends Controller
             ->filter(fn ($company): bool => $company->users()->wherePivot('role', 'owner')->wherePivot('is_active', true)->count() === 1);
 
         if ($orphaned->isNotEmpty()) {
-            throw ValidationException::withMessages(['password' => 'Você é o único proprietário de '.$orphaned->pluck('name')->implode(', ').'. Defina outro proprietário em Usuários e permissões antes de excluir a conta.']);
+            throw ValidationException::withMessages(['password' => 'Você é o único proprietário de '.$orphaned->pluck('name')->implode(', ').'. Defina outro proprietário em Usuários antes de excluir a conta.']);
         }
 
         Auth::logout();

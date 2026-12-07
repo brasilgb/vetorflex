@@ -12,6 +12,7 @@ import {
     QrCode,
     ShieldCheck,
     ShoppingCart,
+    UserRound,
     UsersRound,
     Wallet,
 } from 'lucide-react';
@@ -20,13 +21,16 @@ import { NavMain } from '@/components/nav-main';
 import {
     Sidebar,
     SidebarContent,
+    SidebarFooter,
     SidebarHeader,
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { useCurrentUrl } from '@/hooks/use-current-url';
 import { useTenant } from '@/hooks/use-tenant';
 import { dashboard } from '@/routes';
+import { edit as accountProfile } from '@/routes/profile';
 import {
     cashFlow,
     dashboard as finance,
@@ -111,6 +115,7 @@ import type { Auth, NavItem } from '@/types';
 
 export function AppSidebar() {
     const tenant = useTenant();
+    const { isCurrentOrParentUrl } = useCurrentUrl();
     const { auth } = usePage<{ auth: Auth }>().props;
     // Mesma permissão que cada provider de BI exige no servidor (app/Modules/*/Bi).
     const biItems = (
@@ -495,7 +500,7 @@ export function AppSidebar() {
         ...(tenant.canManageTeam && tenant.activeCompany !== null
             ? [
                   {
-                      title: 'Usuários e permissões',
+                      title: 'Usuários',
                       href: members(),
                       icon: KeyRound,
                   },
@@ -573,6 +578,23 @@ export function AppSidebar() {
             <SidebarContent>
                 <NavMain items={mainNavItems} />
             </SidebarContent>
+
+            <SidebarFooter>
+                <SidebarMenu>
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={isCurrentOrParentUrl(accountProfile())}
+                            tooltip="Minha conta"
+                        >
+                            <Link href={accountProfile()} prefetch>
+                                <UserRound />
+                                <span>Minha conta</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                </SidebarMenu>
+            </SidebarFooter>
         </Sidebar>
     );
 }

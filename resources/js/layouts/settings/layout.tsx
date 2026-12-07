@@ -12,12 +12,12 @@ import type { NavItem } from '@/types';
 
 const sidebarNavItems: NavItem[] = [
     {
-        title: 'Perfil',
+        title: 'Dados pessoais',
         href: edit(),
         icon: null,
     },
     {
-        title: 'Segurança',
+        title: 'Alterar senha',
         href: editSecurity(),
         icon: null,
     },
@@ -34,8 +34,8 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
     return (
         <div className="px-4 py-6">
             <Heading
-                title="Configurações da conta"
-                description="Perfil, senha e aparência."
+                title="Minha conta"
+                description="Dados pessoais, senha e aparência. Disponível para todos os seus acessos, qualquer que seja a empresa ou o módulo."
             />
 
             <div className="flex flex-col lg:flex-row lg:space-x-12">

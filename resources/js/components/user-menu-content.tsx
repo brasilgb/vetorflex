@@ -1,5 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { LifeBuoy, LogOut, Settings } from 'lucide-react';
+import { LifeBuoy, LogOut, UserRound } from 'lucide-react';
 import {
     DropdownMenuGroup,
     DropdownMenuItem,
@@ -48,8 +48,8 @@ export function UserMenuContent({ user }: Props) {
                         prefetch
                         onClick={cleanup}
                     >
-                        <Settings className="mr-2" />
-                        Configurações
+                        <UserRound className="mr-2" />
+                        Minha conta
                     </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>

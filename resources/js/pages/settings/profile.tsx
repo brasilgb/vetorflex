@@ -18,14 +18,14 @@ export default function Profile() {
 
     return (
         <>
-            <Head title="Perfil" />
+            <Head title="Dados pessoais" />
 
             <h1 className="sr-only">Profile settings</h1>
 
             <div className="space-y-6">
                 <Heading
                     variant="small"
-                    title="Perfil"
+                    title="Dados pessoais"
                     description="Atualize seu nome e e-mail."
                 />
 

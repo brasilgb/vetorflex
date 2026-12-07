@@ -12,6 +12,7 @@ use App\Http\Controllers\Public\SignupController;
 use App\Http\Controllers\RootAdmin\AdministratorController;
 use App\Http\Controllers\RootAdmin\AuditLogController;
 use App\Http\Controllers\RootAdmin\CompanyController;
+use App\Http\Controllers\RootAdmin\CompanyMemberController as RootAdminCompanyMemberController;
 use App\Http\Controllers\RootAdmin\CompanyModuleController;
 use App\Http\Controllers\RootAdmin\ContactRequestController;
 use App\Http\Controllers\RootAdmin\FiscalAdminController;
@@ -73,6 +74,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('company/applications', [CompanyApplicationController::class, 'store'])->name('company.applications.store');
         Route::delete('company/applications/{module}', [CompanyApplicationController::class, 'destroy'])->where('module', '[a-z_]+')->name('company.applications.destroy');
         Route::put('company/members/{member}/permissions', [CompanyMemberController::class, 'update'])->name('company.members.permissions.update');
+        Route::patch('company/members/{member}/role', [CompanyMemberController::class, 'role'])->name('company.members.role.update');
+        Route::patch('company/members/{member}/status', [CompanyMemberController::class, 'status'])->name('company.members.status.update');
+        Route::post('company/members/{member}/password-reset', [CompanyMemberController::class, 'passwordReset'])->middleware('throttle:6,1')->name('company.members.password-reset');
     });
 
     Route::prefix('rootadmin')->name('root-admin.')->middleware('root.admin')->group(function (): void {
@@ -92,6 +96,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('settings', PlatformSettingsController::class)->name('settings');
         Route::post('companies/{company}/modules/{module}', [CompanyModuleController::class, 'store'])->withoutScopedBindings()->name('companies.modules.store');
         Route::delete('companies/{company}/modules/{module}', [CompanyModuleController::class, 'destroy'])->withoutScopedBindings()->name('companies.modules.destroy');
+        Route::post('companies/{company}/members', [RootAdminCompanyMemberController::class, 'store'])->name('companies.members.store');
+        Route::patch('companies/{company}/members/{member}/role', [RootAdminCompanyMemberController::class, 'role'])->withoutScopedBindings()->name('companies.members.role');
+        Route::patch('companies/{company}/members/{member}/status', [RootAdminCompanyMemberController::class, 'status'])->withoutScopedBindings()->name('companies.members.status');
+        Route::post('companies/{company}/members/{member}/password-reset', [RootAdminCompanyMemberController::class, 'passwordReset'])->withoutScopedBindings()->middleware('throttle:6,1')->name('companies.members.password-reset');
         Route::get('modules', [ModuleCatalogController::class, 'index'])->name('modules.index');
         Route::patch('modules/{module}', [ModuleCatalogController::class, 'update'])->name('modules.update');
         Route::put('modules/{module}/commercial', [ModuleCatalogController::class, 'commercial'])->name('modules.commercial');

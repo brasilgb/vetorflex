@@ -9,6 +9,6 @@ test('signed-in users receive the support contact; guests do not', function () {
 
     $this->get('/login')->assertInertia(fn (Assert $page) => $page->where('support.email', null));
 
-    $this->actingAs(User::factory()->create())->get('/settings/profile')
+    $this->actingAs(User::factory()->create())->get('/conta/dados')
         ->assertInertia(fn (Assert $page) => $page->where('support.email', 'suporte@abrasilsistemas.com.br'));
 });

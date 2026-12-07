@@ -21,10 +21,16 @@ class MemberRegistrationService
 {
     public function __construct(private AuditService $audit) {}
 
-    /** @return list<CompanyRole> */
-    public function assignableRoles(CompanyMembership $actor): array
+    /**
+     * Papéis que o responsável pode atribuir. Sem vínculo (RootAdmin atuando pela ficha da empresa), administradores e
+     * operadores; proprietários nunca são atribuídos por aqui.
+     *
+     * @return list<CompanyRole>
+     */
+    public function assignableRoles(?CompanyMembership $actor): array
     {
         return match (true) {
+            $actor === null => [CompanyRole::Administrator, CompanyRole::Operator],
             $actor->isOwner() => [CompanyRole::Administrator, CompanyRole::Operator],
             $actor->role === CompanyRole::Administrator => [CompanyRole::Operator],
             default => [],
@@ -34,7 +40,7 @@ class MemberRegistrationService
     /**
      * @return array{user: User, existing: bool}
      */
-    public function register(Company $company, User $actorUser, CompanyMembership $actor, string $name, string $email, CompanyRole $role, ?string $password): array
+    public function register(Company $company, User $actorUser, ?CompanyMembership $actor, string $name, string $email, CompanyRole $role, ?string $password): array
     {
         if (! in_array($role, $this->assignableRoles($actor), true)) {
             throw ValidationException::withMessages(['role' => 'Você não pode cadastrar usuários com este papel.']);

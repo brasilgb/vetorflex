@@ -39,7 +39,7 @@ test('the company detail lists modules with their state, members and the commerc
         ->where('company.users_count', 1)
         ->where('company.owners_count', 1)
         ->where('members.0.name', 'Maria Dona')
-        ->where('members.0.role', 'owner'));
+        ->where('members.0.role.value', 'owner'));
 });
 
 test('the fiscal category never exposes the tax identity, provider keys or certificate data of the company', function () {

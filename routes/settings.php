@@ -4,22 +4,26 @@ use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Support\Facades\Route;
 
+/*
+| "Minha conta": área independente, disponível a qualquer usuário autenticado, qualquer que seja a combinação de módulos
+| contratados. Os nomes de rota são mantidos; as URLs antigas redirecionam para a nova área.
+*/
 Route::middleware(['auth'])->group(function () {
-    Route::redirect('settings', '/settings/profile');
+    Route::redirect('settings', '/conta/dados');
+    Route::redirect('settings/profile', '/conta/dados');
+    Route::redirect('settings/security', '/conta/senha');
+    Route::redirect('settings/appearance', '/conta/aparencia');
 
-    Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
-});
+    Route::redirect('conta', '/conta/dados')->name('account');
 
-Route::middleware(['auth', 'verified'])->group(function () {
-    Route::delete('settings/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::get('conta/dados', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('conta/dados', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('conta/dados', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
-    Route::get('settings/security', [SecurityController::class, 'edit'])
-        ->name('security.edit');
-
-    Route::put('settings/password', [SecurityController::class, 'update'])
+    Route::get('conta/senha', [SecurityController::class, 'edit'])->name('security.edit');
+    Route::put('conta/senha', [SecurityController::class, 'update'])
         ->middleware('throttle:6,1')
         ->name('user-password.update');
 
-    Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
+    Route::inertia('conta/aparencia', 'settings/appearance')->name('appearance.edit');
 });

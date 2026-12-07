@@ -20,8 +20,10 @@ use App\Modules\Fiscal\Support\RootAdminFiscalPresenter;
 use App\Modules\ModuleManager\Models\PlatformModule;
 use App\Modules\Payments\Models\PaymentCharge;
 use App\Modules\Payments\Models\PaymentProviderAccount;
+use App\Modules\Tenancy\Enums\CompanyRole;
 use App\Modules\Tenancy\Models\Company;
 use App\Modules\Tenancy\Models\CompanyMembership;
+use App\Modules\Tenancy\Services\MemberAdministrationService;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -144,9 +146,12 @@ class CompanyController extends Controller
                     'id' => $membership->user_id,
                     'name' => $membership->user->name,
                     'email' => $membership->user->email,
-                    'role' => $membership->role,
+                    'role' => ['value' => $membership->role->value, 'label' => $membership->role->label()],
                     'is_active' => (bool) $membership->is_active,
+                    'can_manage' => $membership->role !== CompanyRole::Owner,
                 ])->values()->all(),
+            'member_roles' => array_map(fn (CompanyRole $role): array => ['value' => $role->value, 'label' => $role->label()], app(MemberAdministrationService::class)->assignableRoles(null)),
+            'members_total' => CompanyMembership::query()->where('company_id', $company->id)->count(),
             'payments' => [
                 'accounts' => PaymentProviderAccount::query()->where('company_id', $company->id)->orderBy('provider')->get()
                     ->map(fn (PaymentProviderAccount $account): array => [

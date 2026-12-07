@@ -1,5 +1,9 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Ban, RotateCcw } from 'lucide-react';
+import CreateMemberDialog, {
+    type RoleOption,
+} from '@/components/company/create-member-dialog';
+import MembersTable from '@/components/company/members-table';
 import { DataTable, Td } from '@/components/data-table';
 import {
     CompanyFiscalPanel,
@@ -26,7 +30,12 @@ import {
     destroy,
     store as activate,
 } from '@/routes/root-admin/companies/modules';
-import { index as users } from '@/routes/root-admin/users';
+import {
+    passwordReset as memberPasswordReset,
+    role as memberRole,
+    status as memberStatus,
+    store as memberStore,
+} from '@/routes/root-admin/companies/members';
 import type { SubscriptionSummary } from '@/types';
 
 type Module = {
@@ -41,8 +50,9 @@ type Member = {
     id: number;
     name: string;
     email: string;
-    role: string;
+    role: { value: string; label: string };
     is_active: boolean;
+    can_manage: boolean;
 };
 
 type Account = {
@@ -235,55 +245,45 @@ function ModulesTab({
 function UsersTab({
     company,
     members,
+    roles,
 }: {
     company: CompanyDetail;
     members: Member[];
+    roles: RoleOption[];
 }) {
+    const ids = { company: company.id };
+
     return (
         <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-                {company.users_count} usuário(s), {company.owners_count}{' '}
-                proprietário(s). Convites, papéis e permissões são administrados
-                na lista de usuários da empresa.
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                    <h3 className="font-medium">Usuários de {company.name}</h3>
+                    <p className="text-sm text-muted-foreground">
+                        {company.users_count} vínculo(s) ativo(s) · {company.owners_count} proprietário(s).
+                        Proprietários não são alterados pela plataforma.
+                    </p>
+                </div>
+                {roles.length > 0 && (
+                    <CreateMemberDialog
+                        roles={roles}
+                        action={memberStore.url(ids)}
+                    />
+                )}
+            </div>
+            <p className="text-xs text-muted-foreground">
+                As permissões de módulo são concedidas pelo proprietário ou pelos administradores da empresa.
+                Nome e e-mail são dados da conta: cada usuário os altera em Minha conta.
             </p>
-            <Button variant="outline" size="sm" asChild>
-                <Link href={users({ query: { company: company.id } })}>
-                    Gerenciar usuários
-                </Link>
-            </Button>
-            <DataTable
-                columns={[
-                    { label: 'Nome' },
-                    { label: 'E-mail' },
-                    { label: 'Papel' },
-                    { label: 'Situação' },
-                ]}
-                isEmpty={members.length === 0}
+            <MembersTable
+                members={members}
+                roles={roles}
+                endpoints={{
+                    role: (member) => memberRole.url({ company: company.id, member }),
+                    status: (member) => memberStatus.url({ company: company.id, member }),
+                    passwordReset: (member) => memberPasswordReset.url({ company: company.id, member }),
+                }}
                 empty="Nenhum usuário vinculado a esta empresa."
-            >
-                {members.map((member) => (
-                    <tr key={member.id}>
-                        <Td className="font-medium">{member.name}</Td>
-                        <Td className="text-muted-foreground">
-                            {member.email}
-                        </Td>
-                        <Td>
-                            {member.role === 'owner'
-                                ? 'Proprietário'
-                                : 'Membro'}
-                        </Td>
-                        <Td>
-                            <Badge
-                                variant={
-                                    member.is_active ? 'secondary' : 'outline'
-                                }
-                            >
-                                {member.is_active ? 'Ativo' : 'Inativo'}
-                            </Badge>
-                        </Td>
-                    </tr>
-                ))}
-            </DataTable>
+            />
         </div>
     );
 }
@@ -487,6 +487,7 @@ export default function CompanyShow({
     company,
     modules,
     members,
+    member_roles,
     payments,
     fiscal,
     history,
@@ -496,6 +497,7 @@ export default function CompanyShow({
     company: CompanyDetail;
     modules: Module[];
     members: Member[];
+    member_roles: RoleOption[];
     payments: { accounts: Account[]; charges_last_30_days: number };
     fiscal: CompanySetting | null;
     history: HistoryEntry[];
@@ -540,7 +542,7 @@ export default function CompanyShow({
                             key: 'users',
                             label: CATEGORIES[2][1],
                             content: (
-                                <UsersTab company={company} members={members} />
+                                <UsersTab company={company} members={members} roles={member_roles} />
                             ),
                         },
                         {
