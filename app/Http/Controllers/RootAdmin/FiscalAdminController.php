@@ -15,6 +15,8 @@ use App\Modules\Fiscal\Providers\FiscalProviderException;
 use App\Modules\Fiscal\Providers\FiscalProviderRegistry;
 use App\Modules\Fiscal\Services\FiscalReleaseService;
 use App\Modules\Fiscal\Services\FiscalWebhookService;
+use App\Modules\Fiscal\Support\RootAdminFiscalPresenter;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -31,9 +33,14 @@ use Inertia\Response;
  */
 class FiscalAdminController extends Controller
 {
-    public function index(FiscalProviderRegistry $providers, FiscalReleaseService $release, ProcessHeartbeat $heartbeat): Response
+    public function index(Request $request, FiscalProviderRegistry $providers, FiscalReleaseService $release, ProcessHeartbeat $heartbeat, RootAdminFiscalPresenter $presenter): Response
     {
         $providers->ensureRegistered();
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', Rule::in(['blocked', 'unregistered', 'certificate'])],
+        ]);
+        $status = $filters['status'] ?? null;
 
         return Inertia::render('root-admin/fiscal', [
             'providers' => FiscalProviderAvailability::query()->orderBy('name')->get()->map(fn (FiscalProviderAvailability $provider): array => [
@@ -49,31 +56,16 @@ class FiscalAdminController extends Controller
                 'webhook_url' => route('fiscal.webhook', ['provider' => $provider->identifier]),
                 'last_error' => $provider->last_error,
                 'capabilities' => isset($providers->all()[$provider->identifier]) ? $providers->get($provider->identifier)->capabilities()->toArray() : [],
-            ])->values()->all(),
+            ]),
+            'filters' => ['search' => $filters['search'] ?? null, 'status' => $status],
             'types' => array_map(fn (DocumentType $type): array => ['value' => $type->value, 'label' => $type->label()], DocumentType::cases()),
-            'companies' => FiscalSetting::query()->with(['company:id,name', 'responsible:id,name,email,email_verified_at'])->get()->map(fn (FiscalSetting $setting): array => [
-                'id' => $setting->id,
-                'company_id' => $setting->company_id,
-                'company' => $setting->company?->name,
-                'environment' => $setting->environment,
-                'is_registered' => $setting->isRegistered(),
-                'registration_error' => $setting->registration_error,
-                'certificate_expires_at' => $setting->certificate_expires_at?->toIso8601String(),
-                'tax_settings_confirmed' => $setting->tax_settings_confirmed_at !== null,
-                'tax_regime' => $setting->tax_regime,
-                'ibs_cbs_mode' => $setting->ibsCbsMode(),
-                'production_released_at' => $setting->production_released_at?->toIso8601String(),
-                'production_released_by' => $setting->production_released_by,
-                'allowed_types' => $setting->allowed_types,
-                'released_types' => $setting->released_types ?? [],
-                'blocked_at' => $setting->issuance_blocked_at?->toIso8601String(),
-                'block_reason' => $setting->issuance_block_reason,
-                'responsible' => $setting->responsible === null ? null : ['name' => $setting->responsible->name, 'email' => $setting->responsible->email, 'email_verified' => $setting->responsible->email_verified_at !== null],
-                'identity_verified_at' => $setting->identity_verified_at?->toIso8601String(),
-                'identity_verified_by' => $setting->identity_verified_by,
-                'documents' => FiscalDocument::query()->where('company_id', $setting->company_id)->count(),
-                ...$release->diagnostics($setting),
-            ])->values()->all(),
+            'companies' => FiscalSetting::query()->with(['company:id,name', 'responsible:id,name,email,email_verified_at'])
+                ->when($filters['search'] ?? null, fn (Builder $query, string $search) => $query->whereHas('company', fn (Builder $company) => $company->where('name', 'like', "%{$search}%")))
+                ->when($status === 'blocked', fn (Builder $query) => $query->whereNotNull('issuance_blocked_at'))
+                ->when($status === 'unregistered', fn (Builder $query) => $query->where('registration_status', '!=', FiscalSetting::REGISTRATION_REGISTERED))
+                ->when($status === 'certificate', fn (Builder $query) => $query->where(fn (Builder $certificate) => $certificate->whereNull('certificate_expires_at')->orWhere('certificate_expires_at', '<', now()->addDays((int) config('fiscal.certificate_warning_days', 30)))))
+                ->orderBy('id')->paginate(15)->withQueryString()
+                ->through(fn (FiscalSetting $setting): array => $presenter->company($setting, $release)),
             'indicators' => [
                 'authorized_last_30_days' => FiscalDocument::query()->where('status', FiscalStatus::Authorized)->where('issued_at', '>=', now()->subDays(30))->count(),
                 'rejected' => FiscalDocument::query()->whereIn('status', [FiscalStatus::Rejected, FiscalStatus::Denied])->count(),
