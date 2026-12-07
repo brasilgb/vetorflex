@@ -49,6 +49,7 @@ class CompanyMemberController extends Controller
                     'is_active' => $membership->is_active,
                     'is_self' => $membership->user_id === $request->user()->id,
                     'permissions' => $membership->isOwner() ? 'all' : ($membership->permissions ?? []),
+                    'can_remove' => $this->administration->canRemove($actor, $request->user(), $membership, $membership->user),
                     'can_manage' => $this->permissions->canManage($actor, $request->user(), $membership, $membership->user),
                 ])->values(),
             'modules' => $this->context->enabledModules($request)->map(fn (PlatformModule $module): array => [
@@ -126,6 +127,14 @@ class CompanyMemberController extends Controller
     {
         $this->administration->sendPasswordReset($this->company($request), $request->user(), $this->actor($request), $member);
         Inertia::flash('toast', ['type' => 'success', 'message' => "Enviamos o link de redefinição de senha para {$member->email}."]);
+
+        return back();
+    }
+
+    public function destroy(Request $request, User $member): RedirectResponse
+    {
+        $this->administration->remove($this->company($request), $request->user(), $this->actor($request), $member);
+        Inertia::flash('toast', ['type' => 'success', 'message' => "{$member->name} foi removido da empresa."]);
 
         return back();
     }

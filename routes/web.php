@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Bi\BiController;
 use App\Http\Controllers\Company\CompanyMemberController;
+use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Customers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Fiscal\FiscalWebhookController;
@@ -70,6 +71,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('assinatura', SubscriptionController::class)->name('subscription.show');
         Route::get('company/members', [CompanyMemberController::class, 'index'])->name('company.members.index');
         Route::post('company/members', [CompanyMemberController::class, 'store'])->name('company.members.store');
+        Route::patch('company/members/my-profile', [ProfileController::class, 'update'])->name('company.members.my-profile');
+        Route::delete('company/members/{member}', [CompanyMemberController::class, 'destroy'])->name('company.members.destroy');
         Route::get('company/applications', [CompanyApplicationController::class, 'index'])->name('company.applications.index');
         Route::post('company/applications', [CompanyApplicationController::class, 'store'])->name('company.applications.store');
         Route::delete('company/applications/{module}', [CompanyApplicationController::class, 'destroy'])->where('module', '[a-z_]+')->name('company.applications.destroy');
