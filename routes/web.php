@@ -78,6 +78,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::prefix('rootadmin')->name('root-admin.')->middleware('root.admin')->group(function (): void {
         Route::get('/', PlatformOverviewController::class)->name('home');
         Route::get('companies', [CompanyController::class, 'index'])->name('companies.index');
+        Route::get('companies/{company}', [CompanyController::class, 'show'])->name('companies.show');
         Route::post('companies', [CompanyController::class, 'store'])->name('companies.store');
         Route::put('companies/{company}', [CompanyController::class, 'update'])->name('companies.update');
         Route::patch('companies/{company}/status', [CompanyController::class, 'status'])->name('companies.status');

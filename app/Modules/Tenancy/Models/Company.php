@@ -7,6 +7,7 @@ use App\Modules\Commercial\Enums\CommercialStatus;
 use App\Modules\ModuleManager\Models\CompanyModule;
 use Carbon\CarbonImmutable;
 use Database\Factories\Modules\Tenancy\Models\CompanyFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -62,6 +63,59 @@ class Company extends Model
     public function moduleAssignments(): HasMany
     {
         return $this->hasMany(CompanyModule::class);
+    }
+
+    /**
+     * Situação comercial efetiva, com a mesma regra de TrialService::status(): um teste vencido conta como encerrado
+     * mesmo antes da rotina diária de expiração. Equivalência verificada em testes.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeWhereEffectiveCommercialStatus(Builder $query, CommercialStatus $status): void
+    {
+        $now = now();
+
+        match ($status) {
+            CommercialStatus::Trial => $query->where('commercial_status', CommercialStatus::Trial)
+                ->where(fn (Builder $trial) => $trial->whereNull('trial_ends_at')->orWhere('trial_ends_at', '>=', $now)),
+            CommercialStatus::Active => $query->where('commercial_status', CommercialStatus::Active),
+            CommercialStatus::Expired => $query->where(fn (Builder $expired) => $expired
+                ->where('commercial_status', CommercialStatus::Expired)
+                ->orWhere(fn (Builder $overdue) => $overdue->where('commercial_status', CommercialStatus::Trial)
+                    ->whereNotNull('trial_ends_at')->where('trial_ends_at', '<', $now))),
+        };
+    }
+
+    /**
+     * Expressão SQL da situação efetiva (para ordenação), equivalente a scopeWhereEffectiveCommercialStatus().
+     *
+     * @return literal-string
+     */
+    public static function effectiveCommercialStatusSql(): string
+    {
+        return "CASE WHEN commercial_status = 'trial' AND trial_ends_at IS NOT NULL AND trial_ends_at < ? THEN 'expired' ELSE commercial_status END";
+    }
+
+    /**
+     * Empresas com a aplicação ativa (atribuição não desativada).
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeWithActiveModule(Builder $query, int $moduleId): void
+    {
+        $query->whereHas('moduleAssignments', fn (Builder $assignment) => $assignment->whereNull('deactivated_at')->where('platform_module_id', $moduleId));
+    }
+
+    /**
+     * Busca por nome ou identificador, com os curingas do LIKE escapados.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeWhereSearch(Builder $query, string $term): void
+    {
+        $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($term));
+        $pattern = "%{$escaped}%";
+        $query->where(fn (Builder $search) => $search->whereRaw("name LIKE ? ESCAPE '!'", [$pattern])->orWhereRaw("slug LIKE ? ESCAPE '!'", [$pattern]));
     }
 
     protected static function newFactory(): CompanyFactory

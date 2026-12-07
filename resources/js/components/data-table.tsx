@@ -16,7 +16,12 @@ export function DataTable({
     isEmpty,
     className,
 }: {
-    columns: { label: string; className?: string; srOnly?: boolean }[];
+    columns: {
+        label: ReactNode;
+        className?: string;
+        srOnly?: boolean;
+        ariaSort?: 'ascending' | 'descending' | 'none';
+    }[];
     children: ReactNode;
     empty?: ReactNode;
     isEmpty?: boolean;
@@ -32,9 +37,10 @@ export function DataTable({
             <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-left text-xs tracking-wide text-muted-foreground uppercase">
                     <tr>
-                        {columns.map((column) => (
+                        {columns.map((column, index) => (
                             <th
-                                key={column.label}
+                                key={index}
+                                aria-sort={column.ariaSort}
                                 scope="col"
                                 className={cn(
                                     'px-4 py-3 font-semibold whitespace-nowrap',
