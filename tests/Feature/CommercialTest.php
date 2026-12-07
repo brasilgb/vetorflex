@@ -157,7 +157,7 @@ test('the root admin provisions a company with the same service, linking or invi
     Notification::assertNotSentTo($existing, CompanyInvitation::class);
     Notification::assertNotSentTo([$existing, $newOwner], ResetPassword::class);
 
-    $this->get('/rootadmin/companies?commercial=trial')->assertInertia(fn ($page) => $page->has('companies', 1)->where('companies.0.slug', 'mercado-bom')->where('counts.active', 1));
+    $this->get('/rootadmin/companies?commercial=trial')->assertInertia(fn ($page) => $page->has('companies.data', 1)->where('companies.data.0.slug', 'mercado-bom')->where('counts.active', 1));
 });
 
 test('the root admin edits the commercial catalog and a new seed keeps those values', function () {

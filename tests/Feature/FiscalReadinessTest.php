@@ -239,8 +239,8 @@ test('root admin releases production per type only after homologation and the re
     $this->patch("/rootadmin/fiscal/companies/{$setting->id}/release", ['released_types' => ['nfse']])->assertSessionHasNoErrors();
     expect($setting->refresh())->released_types->toBe(['nfse'])->production_released_at->not->toBeNull()->production_released_by->toBe($admin->name);
 
-    $this->get('/rootadmin/fiscal')->assertOk()->assertInertia(fn ($page) => $page->where('companies.0.released_types', ['nfse'])
-        ->where('companies.0.responsible.email_verified', true)->where('companies.0.homologated_types', ['nfse'])->has('companies.0.types', 3));
+    $this->get('/rootadmin/fiscal')->assertOk()->assertInertia(fn ($page) => $page->where('companies.data.0.released_types', ['nfse'])
+        ->where('companies.data.0.responsible.email_verified', true)->where('companies.data.0.homologated_types', ['nfse'])->has('companies.data.0.types', 3));
 
     // Em produção, só a NFS-e liberada pode ser emitida.
     FiscalProviderAvailability::query()->update(['environment' => 'production']);

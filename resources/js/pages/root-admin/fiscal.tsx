@@ -1,13 +1,38 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
+import { MoreHorizontal } from 'lucide-react';
+
 import { useState } from 'react';
+import {
+    type CompanySetting,
+    type SheetTab,
+    CompanyFiscalPanel,
+    certificateLabel,
+    usePatch,
+} from '@/components/fiscal/root-admin/company-fiscal-panel';
 import CheckboxField from '@/components/checkbox-field';
+import { useTenant } from '@/hooks/use-tenant';
+import { DataTable, Td, TablePagination } from '@/components/data-table';
 import FormField from '@/components/form-field';
 import Heading from '@/components/heading';
 import NativeSelect from '@/components/native-select';
+import Tabs from '@/components/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { useTenant } from '@/hooks/use-tenant';
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import { home } from '@/routes/root-admin';
 import { index as companiesIndex } from '@/routes/root-admin/companies';
 import { index } from '@/routes/root-admin/fiscal';
@@ -18,7 +43,7 @@ import {
     release,
 } from '@/routes/root-admin/fiscal/companies';
 import { test, update, webhook } from '@/routes/root-admin/fiscal/providers';
-import type { Option } from '@/types';
+import type { Option, Paginated } from '@/types';
 
 type Provider = {
     id: number;
@@ -35,318 +60,439 @@ type Provider = {
     capabilities: Record<string, boolean | string[]>;
 };
 
-type CompanySetting = {
-    id: number;
-    company_id: number;
-    company: string | null;
-    environment: string;
-    is_registered: boolean;
-    registration_error: string | null;
-    certificate_expires_at: string | null;
-    certificate: 'missing' | 'expired' | 'expiring' | 'valid';
-    certificate_days: number | null;
-    tax_settings_confirmed: boolean;
-    tax_regime: string | null;
-    ibs_cbs_mode: string | null;
-    production_released_at: string | null;
-    production_released_by: string | null;
-    allowed_types: string[] | null;
-    released_types: string[];
-    blocked_at: string | null;
-    block_reason: string | null;
-    responsible: {
-        name: string;
-        email: string;
-        email_verified: boolean;
-    } | null;
-    identity_verified_at: string | null;
-    identity_verified_by: string | null;
-    documents: number;
-    pending: number;
-    stale: number;
-    rejected: number;
-    authorized_production: number;
-    homologated_types: string[];
-    types: {
-        type: string;
-        label: string;
-        allowed: boolean;
-        enabled: boolean;
-        released: boolean;
-        blockers: string[];
-        release_requirements: string[];
-    }[];
-};
-
 type ProcessStatus = {
     last_beat: string | null;
     minutes: number | null;
     healthy: boolean;
 };
 
-const certificateLabel = (company: CompanySetting) =>
-    ({
-        missing: 'Não enviado',
-        expired: 'Vencido',
-        expiring: `Vence em ${company.certificate_days} dia(s)`,
-        valid: `Válido (${company.certificate_days} dias)`,
-    })[company.certificate];
+type Filters = { search: string | null; status: string | null };
 
-function CompanyCard({ company }: { company: CompanySetting }) {
+const STATUS_OPTIONS = [
+    { value: '', label: 'Todas' },
+    { value: 'blocked', label: 'Emissão bloqueada' },
+    { value: 'unregistered', label: 'Não cadastrada como emissora' },
+    { value: 'certificate', label: 'Certificado vencido ou a vencer' },
+];
+
+const hasIssues = (company: CompanySetting) =>
+    company.blocked_at !== null ||
+    !company.is_registered ||
+    company.certificate !== 'valid' ||
+    company.stale > 0 ||
+    company.pending > 0 ||
+    company.rejected > 0 ||
+    company.identity_verified_at === null;
+
+/* -------------------------------------------------------------------------- */
+/* Abas da central fiscal                                                     */
+/* -------------------------------------------------------------------------- */
+
+function CompaniesTab({
+    companies,
+    filters,
+    onOpen,
+}: {
+    companies: Paginated<CompanySetting>;
+    filters: Filters;
+    onOpen: (company: CompanySetting, tab: SheetTab) => void;
+}) {
     const { formatDateTime } = useTenant();
-    const [reason, setReason] = useState('');
-    const [error, setError] = useState<string | null>(null);
-    const patch = (url: string, data: Record<string, unknown>) =>
-        router.patch(url, data as never, {
-            preserveScroll: true,
-            onStart: () => setError(null),
-            onError: (errors) => setError(Object.values(errors)[0] ?? null),
-            onSuccess: () => setReason(''),
-        });
-    const toggleRelease = (type: string, released: boolean) =>
-        patch(release.url(company.id), {
-            released_types: released
-                ? company.released_types.filter((value) => value !== type)
-                : [...company.released_types, type],
-        });
-    const toggleAllowed = (type: string, allowed: boolean) => {
-        const current =
-            company.allowed_types ?? company.types.map((item) => item.type);
-
-        patch(access.url(company.id), {
-            all: false,
-            allowed_types: allowed
-                ? current.filter((value) => value !== type)
-                : [...current, type],
-        });
-    };
+    const search = useForm({
+        search: filters.search ?? '',
+        status: filters.status ?? '',
+    });
 
     return (
-        <article className="space-y-4 rounded-lg border p-4">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                    <h4 className="font-medium">{company.company}</h4>
-                    <p className="text-sm text-muted-foreground">
-                        {company.environment === 'production'
-                            ? 'Produção'
-                            : 'Homologação'}{' '}
-                        · {company.documents} documento(s) ·{' '}
-                        {company.authorized_production} autorizado(s) em
-                        produção
-                    </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                    {company.blocked_at && (
-                        <Badge variant="destructive">Emissão bloqueada</Badge>
-                    )}
-                    {company.certificate !== 'valid' && (
-                        <Badge
-                            variant="outline"
-                            className="border-amber-500 text-amber-700 dark:text-amber-400"
-                        >
-                            Certificado: {certificateLabel(company)}
-                        </Badge>
-                    )}
-                    {company.stale > 0 && (
-                        <Badge
-                            variant="outline"
-                            className="border-amber-500 text-amber-700 dark:text-amber-400"
-                        >
-                            {company.stale} parado(s) há mais de 1 h
-                        </Badge>
-                    )}
-                </div>
-            </div>
-
-            <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-                <div>
-                    <dt className="text-muted-foreground">Emissora</dt>
-                    <dd>
-                        {company.is_registered ? 'Cadastrada' : 'Pendente'}
-                        {company.registration_error && (
-                            <span className="block text-xs text-destructive">
-                                {company.registration_error}
-                            </span>
-                        )}
-                    </dd>
-                </div>
-                <div>
-                    <dt className="text-muted-foreground">Certificado</dt>
-                    <dd>
-                        {certificateLabel(company)}
-                        {company.certificate_expires_at && (
-                            <span className="block text-xs text-muted-foreground">
-                                até{' '}
-                                {formatDateTime(company.certificate_expires_at)}
-                            </span>
-                        )}
-                    </dd>
-                </div>
-                <div>
-                    <dt className="text-muted-foreground">Tributação</dt>
-                    <dd>
-                        {company.tax_settings_confirmed
-                            ? 'Confirmada'
-                            : 'Não confirmada'}
-                        <span className="block text-xs text-muted-foreground">
-                            IBS/CBS:{' '}
-                            {company.ibs_cbs_mode === 'send'
-                                ? 'informado nas notas'
-                                : company.ibs_cbs_mode === 'not_required'
-                                  ? 'não exigido (contador)'
-                                  : 'não definido'}
-                        </span>
-                    </dd>
-                </div>
-                <div>
-                    <dt className="text-muted-foreground">Documentos</dt>
-                    <dd>
-                        {company.pending} pendente(s) · {company.rejected}{' '}
-                        rejeitado(s)
-                    </dd>
-                </div>
-            </dl>
-
-            <div className="space-y-2 rounded-md border p-3 text-sm">
-                <p className="font-medium">Responsável pela emissão</p>
-                <p className="text-muted-foreground">
-                    {company.responsible
-                        ? `${company.responsible.name} (${company.responsible.email}) — e-mail ${company.responsible.email_verified ? 'confirmado' : 'não confirmado'}.`
-                        : 'Não indicado pela empresa.'}{' '}
-                    {company.identity_verified_at
-                        ? `Identidade conferida por ${company.identity_verified_by} em ${formatDateTime(company.identity_verified_at)}.`
-                        : 'Identidade ainda não conferida.'}
-                </p>
-                <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-auto py-1.5 text-left whitespace-normal"
-                    disabled={
-                        !company.identity_verified_at &&
-                        !company.responsible?.email_verified
-                    }
-                    onClick={() =>
-                        patch(identity.url(company.id), {
-                            verified: !company.identity_verified_at,
-                        })
-                    }
-                >
-                    {company.identity_verified_at
-                        ? 'Desfazer conferência'
-                        : 'Conferi documento e vínculo com o CNPJ'}
-                </Button>
-            </div>
-
-            <ul className="divide-y rounded-md border text-sm">
-                {company.types.map((item) => (
-                    <li
-                        key={item.type}
-                        className="grid gap-2 p-3 sm:grid-cols-[8rem_10rem_10rem_1fr_auto] sm:items-center"
+        <div className="space-y-4">
+            <form
+                className="grid gap-3 sm:grid-cols-[1fr_16rem_auto] sm:items-end"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    router.get(index.url(), search.data, {
+                        preserveState: true,
+                        replace: true,
+                    });
+                }}
+            >
+                <FormField id="companies-search" label="Buscar empresa">
+                    <Input
+                        id="companies-search"
+                        type="search"
+                        value={search.data.search}
+                        onChange={(event) =>
+                            search.setData('search', event.target.value)
+                        }
+                    />
+                </FormField>
+                <FormField id="companies-status" label="Situação">
+                    <NativeSelect
+                        id="companies-status"
+                        value={search.data.status}
+                        onChange={(event) =>
+                            search.setData('status', event.target.value)
+                        }
                     >
-                        <div className="font-medium">
-                            {item.label}
-                            {!item.enabled && (
-                                <span className="block text-xs font-normal text-muted-foreground">
-                                    Não habilitado pela empresa
+                        {STATUS_OPTIONS.map((option) => (
+                            <option key={option.value} value={option.value}>
+                                {option.label}
+                            </option>
+                        ))}
+                    </NativeSelect>
+                </FormField>
+                <Button variant="outline">Filtrar</Button>
+            </form>
+
+            <DataTable
+                columns={[
+                    { label: 'Empresa' },
+                    { label: 'Emissora' },
+                    { label: 'Certificado' },
+                    { label: 'Situação' },
+                    { label: 'Ações', srOnly: true, className: 'text-right' },
+                ]}
+                isEmpty={companies.data.length === 0}
+                empty="Nenhuma empresa configurou a emissão fiscal com este filtro."
+            >
+                {companies.data.map((company) => (
+                    <tr key={company.id}>
+                        <Td className="font-medium">
+                            {company.company}
+                            <span className="block text-xs font-normal text-muted-foreground">
+                                {company.environment === 'production'
+                                    ? 'Produção'
+                                    : 'Homologação'}
+                                {' · '}
+                                {company.documents} documento(s)
+                            </span>
+                        </Td>
+                        <Td>
+                            {company.is_registered ? 'Cadastrada' : 'Pendente'}
+                        </Td>
+                        <Td>
+                            <span
+                                className={
+                                    company.certificate === 'valid'
+                                        ? ''
+                                        : 'text-amber-700 dark:text-amber-400'
+                                }
+                            >
+                                {certificateLabel(company)}
+                            </span>
+                            {company.certificate_expires_at && (
+                                <span className="block text-xs text-muted-foreground">
+                                    até{' '}
+                                    {formatDateTime(
+                                        company.certificate_expires_at,
+                                    )}
                                 </span>
                             )}
-                        </div>
-                        <CheckboxField
-                            id={`allowed-${company.id}-${item.type}`}
-                            label={
-                                item.allowed
-                                    ? 'Liberado para a empresa'
-                                    : 'Não liberado'
-                            }
-                            checked={item.allowed}
-                            onChange={() =>
-                                toggleAllowed(item.type, item.allowed)
-                            }
-                        />
-                        <span className="text-muted-foreground">
-                            Homologação:{' '}
-                            {company.homologated_types.includes(item.type)
-                                ? 'autorizada'
-                                : 'sem nota autorizada'}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                            {item.released
-                                ? `Produção liberada${company.production_released_by ? ` por ${company.production_released_by}` : ''}.`
-                                : item.release_requirements.length > 0
-                                  ? item.release_requirements.join(' ')
-                                  : 'Pronta para liberar a produção.'}
-                        </span>
-                        <Button
-                            size="sm"
-                            className="justify-self-start"
-                            variant={item.released ? 'outline' : 'default'}
-                            disabled={
-                                !item.released &&
-                                item.release_requirements.length > 0
-                            }
-                            onClick={() =>
-                                toggleRelease(item.type, item.released)
-                            }
-                        >
-                            {item.released
-                                ? 'Revogar produção'
-                                : 'Liberar produção'}
-                        </Button>
-                    </li>
+                        </Td>
+                        <Td>
+                            <div className="flex flex-wrap gap-1">
+                                {company.blocked_at ? (
+                                    <Badge variant="destructive">
+                                        Bloqueada
+                                    </Badge>
+                                ) : (
+                                    <Badge variant="outline">Liberada</Badge>
+                                )}
+                                {company.identity_verified_at === null && (
+                                    <Badge variant="outline">
+                                        Identidade pendente
+                                    </Badge>
+                                )}
+                            </div>
+                        </Td>
+                        <Td className="text-right">
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        aria-label={`Ações de ${company.company}`}
+                                    >
+                                        <MoreHorizontal aria-hidden="true" />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                    <DropdownMenuItem
+                                        onSelect={() =>
+                                            onOpen(company, 'status')
+                                        }
+                                    >
+                                        Consultar situação fiscal
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        onSelect={() =>
+                                            onOpen(company, 'emitter')
+                                        }
+                                    >
+                                        Configuração do emitente
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        onSelect={() =>
+                                            onOpen(company, 'types')
+                                        }
+                                    >
+                                        Editar modalidades autorizadas
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        onSelect={() =>
+                                            onOpen(company, 'homologation')
+                                        }
+                                    >
+                                        Acompanhar homologação
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                        onSelect={() =>
+                                            onOpen(company, 'responsible')
+                                        }
+                                    >
+                                        Verificar certificado e conferir
+                                        identidade
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        onSelect={() =>
+                                            onOpen(company, 'block')
+                                        }
+                                    >
+                                        {company.blocked_at
+                                            ? 'Desbloquear emissão'
+                                            : 'Bloquear ou liberar emissão'}
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </Td>
+                    </tr>
                 ))}
-            </ul>
+            </DataTable>
+            <TablePagination page={companies} />
+        </div>
+    );
+}
 
-            <div className="flex flex-wrap items-end gap-2 border-t pt-3 text-sm">
-                {company.blocked_at ? (
-                    <>
-                        <p className="flex-1 text-destructive">
-                            Bloqueada em {formatDateTime(company.blocked_at)}:{' '}
-                            {company.block_reason}
-                        </p>
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() =>
-                                patch(block.url(company.id), { blocked: false })
-                            }
-                        >
-                            Desbloquear emissão
-                        </Button>
-                    </>
-                ) : (
-                    <>
-                        <FormField
-                            id={`block-${company.id}`}
-                            label="Bloquear emissão (motivo)"
-                            className="min-w-60 flex-1"
-                        >
-                            <Input
-                                id={`block-${company.id}`}
-                                value={reason}
-                                placeholder="Ex.: certificado de outro CNPJ"
-                                onChange={(event) =>
-                                    setReason(event.target.value)
+function ReleaseTab({
+    companies,
+    onOpen,
+}: {
+    companies: CompanySetting[];
+    onOpen: (company: CompanySetting, tab: SheetTab) => void;
+}) {
+    const { error, patch } = usePatch();
+    const rows = companies.flatMap((company) =>
+        company.types
+            .filter((item) => item.enabled)
+            .map((item) => ({ company, item })),
+    );
+
+    return (
+        <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+                Homologação e liberação de produção por documento. Liberar
+                produção exige homologação concluída e o responsável conferido.
+            </p>
+            <DataTable
+                columns={[
+                    { label: 'Empresa' },
+                    { label: 'Documento' },
+                    { label: 'Homologação' },
+                    { label: 'Produção' },
+                    { label: 'Ação', srOnly: true, className: 'text-right' },
+                ]}
+                isEmpty={rows.length === 0}
+                empty="Nenhuma empresa habilitou documentos nesta página."
+            >
+                {rows.map(({ company, item }) => (
+                    <tr key={`${company.id}-${item.type}`}>
+                        <Td className="font-medium">
+                            <button
+                                type="button"
+                                className="underline underline-offset-4"
+                                onClick={() => onOpen(company, 'homologation')}
+                            >
+                                {company.company}
+                            </button>
+                        </Td>
+                        <Td>{item.label}</Td>
+                        <Td>
+                            {company.homologated_types.includes(item.type) ? (
+                                <Badge variant="outline">Autorizada</Badge>
+                            ) : (
+                                <span className="text-muted-foreground">
+                                    Pendente
+                                </span>
+                            )}
+                        </Td>
+                        <Td>
+                            {item.released ? (
+                                <Badge>Liberada</Badge>
+                            ) : (
+                                <span className="text-xs text-muted-foreground">
+                                    {item.release_requirements.length > 0
+                                        ? item.release_requirements[0]
+                                        : 'Pronta para liberar'}
+                                </span>
+                            )}
+                        </Td>
+                        <Td className="text-right">
+                            <Button
+                                size="sm"
+                                variant={item.released ? 'outline' : 'default'}
+                                disabled={
+                                    !item.released &&
+                                    item.release_requirements.length > 0
                                 }
-                            />
-                        </FormField>
-                        <Button
-                            size="sm"
-                            variant="destructive"
-                            disabled={reason.trim().length < 10}
-                            onClick={() =>
-                                patch(block.url(company.id), {
-                                    blocked: true,
-                                    reason,
-                                })
-                            }
-                        >
-                            Bloquear
-                        </Button>
-                    </>
-                )}
-            </div>
+                                onClick={() =>
+                                    patch(release.url(company.id), {
+                                        released_types: item.released
+                                            ? company.released_types.filter(
+                                                  (value) =>
+                                                      value !== item.type,
+                                              )
+                                            : [
+                                                  ...company.released_types,
+                                                  item.type,
+                                              ],
+                                    })
+                                }
+                            >
+                                {item.released ? 'Revogar' : 'Liberar'}
+                            </Button>
+                        </Td>
+                    </tr>
+                ))}
+            </DataTable>
             {error && <p className="text-sm text-destructive">{error}</p>}
-        </article>
+        </div>
+    );
+}
+
+function DiagnosisTab({
+    companies,
+    onOpen,
+}: {
+    companies: CompanySetting[];
+    onOpen: (company: CompanySetting, tab: SheetTab) => void;
+}) {
+    const rows = companies.filter(hasIssues);
+
+    return (
+        <DataTable
+            columns={[
+                { label: 'Empresa' },
+                { label: 'Problemas' },
+                { label: 'Ação', srOnly: true, className: 'text-right' },
+            ]}
+            isEmpty={rows.length === 0}
+            empty="Nenhum problema nas empresas desta página."
+        >
+            {rows.map((company) => (
+                <tr key={company.id}>
+                    <Td className="font-medium">{company.company}</Td>
+                    <Td>
+                        <ul className="list-disc space-y-0.5 pl-4 text-xs text-muted-foreground">
+                            {company.blocked_at && <li>Emissão bloqueada</li>}
+                            {!company.is_registered && (
+                                <li>Não cadastrada como emissora</li>
+                            )}
+                            {company.certificate !== 'valid' && (
+                                <li>
+                                    Certificado: {certificateLabel(company)}
+                                </li>
+                            )}
+                            {company.pending > 0 && (
+                                <li>
+                                    {company.pending} documento(s) pendente(s)
+                                </li>
+                            )}
+                            {company.stale > 0 && (
+                                <li>
+                                    {company.stale} parado(s) há mais de 1 h
+                                </li>
+                            )}
+                            {company.rejected > 0 && (
+                                <li>{company.rejected} rejeitado(s)</li>
+                            )}
+                            {company.identity_verified_at === null && (
+                                <li>Identidade do responsável não conferida</li>
+                            )}
+                        </ul>
+                    </Td>
+                    <Td className="text-right">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onOpen(company, 'status')}
+                        >
+                            Ver situação
+                        </Button>
+                    </Td>
+                </tr>
+            ))}
+        </DataTable>
+    );
+}
+
+function MonitoringTab({
+    indicators,
+    processes,
+}: {
+    indicators: {
+        authorized_last_30_days: number;
+        rejected: number;
+        pending: number;
+        failed_events: number;
+    };
+    processes: Record<'scheduler' | 'queue', ProcessStatus>;
+}) {
+    return (
+        <div className="space-y-4">
+            <dl className="grid gap-3 sm:grid-cols-4">
+                {[
+                    [
+                        'Autorizados (30 dias)',
+                        indicators.authorized_last_30_days,
+                    ],
+                    ['Rejeitados/denegados', indicators.rejected],
+                    ['Pendentes', indicators.pending],
+                    ['Notificações com falha', indicators.failed_events],
+                ].map(([label, value]) => (
+                    <div key={label} className="rounded-lg border p-3">
+                        <dt className="text-sm text-muted-foreground">
+                            {label}
+                        </dt>
+                        <dd className="text-xl font-semibold">{value}</dd>
+                    </div>
+                ))}
+            </dl>
+            <section
+                aria-label="Processos da plataforma"
+                className="flex flex-wrap gap-3 text-sm"
+            >
+                {(
+                    [
+                        ['scheduler', 'Agendador'],
+                        ['queue', 'Worker da fila'],
+                    ] as const
+                ).map(([key, label]) => (
+                    <p
+                        key={key}
+                        className={`rounded-lg border px-3 py-2 ${processes[key].healthy ? 'border-emerald-500/50' : 'border-destructive/50 text-destructive'}`}
+                    >
+                        {label}:{' '}
+                        {processes[key].minutes === null
+                            ? 'sem sinal (processo não iniciado)'
+                            : `último sinal há ${processes[key].minutes} min${processes[key].healthy ? '' : ' — verifique o processo'}`}
+                    </p>
+                ))}
+                <p className="self-center text-xs text-muted-foreground">
+                    Transmissão, arquivos, notificações e conciliação fiscal
+                    dependem dos dois.
+                </p>
+            </section>
+        </div>
     );
 }
 
@@ -357,7 +503,6 @@ function ProviderCard({
     provider: Provider;
     types: Option[];
 }) {
-    const { formatDateTime } = useTenant();
     const supported =
         (provider.capabilities.types as string[] | undefined) ?? [];
     const form = useForm({
@@ -366,6 +511,7 @@ function ProviderCard({
         environment: provider.environment,
         owner_api_key: '',
     });
+    const { formatDateTime } = useTenant();
 
     return (
         <section className="space-y-4 rounded-lg border p-4">
@@ -386,8 +532,7 @@ function ProviderCard({
                     .filter(([key, value]) => key !== 'types' && value === true)
                     .map(([key]) => key)
                     .join(', ') || 'nenhuma'}
-                . A contingência offline da NFC-e não é oferecida: sem conexão
-                com a SEFAZ, a nota não é emitida.
+                . A contingência offline da NFC-e não é oferecida.
             </p>
             <form
                 className="space-y-3"
@@ -521,16 +666,22 @@ function ProviderCard({
     );
 }
 
+/* -------------------------------------------------------------------------- */
+/* Página                                                                     */
+/* -------------------------------------------------------------------------- */
+
 export default function RootAdminFiscal({
     providers,
     types,
     companies,
+    filters,
     indicators,
     processes,
 }: {
     providers: Provider[];
     types: Option[];
-    companies: CompanySetting[];
+    companies: Paginated<CompanySetting>;
+    filters: Filters;
     indicators: {
         authorized_last_30_days: number;
         rejected: number;
@@ -539,6 +690,15 @@ export default function RootAdminFiscal({
     };
     processes: Record<'scheduler' | 'queue', ProcessStatus>;
 }) {
+    const [active, setActive] = useState<{ id: number; tab: SheetTab } | null>(
+        null,
+    );
+    const activeCompany = active
+        ? (companies.data.find((company) => company.id === active.id) ?? null)
+        : null;
+    const open = (company: CompanySetting, tab: SheetTab) =>
+        setActive({ id: company.id, tab });
+
     return (
         <>
             <Head title="Documentos fiscais — plataforma" />
@@ -546,84 +706,105 @@ export default function RootAdminFiscal({
                 <Heading
                     variant="small"
                     title="Documentos fiscais"
-                    description="Provedor fiscal da plataforma, documentos liberados e liberação de produção por empresa. Somente contagens; nenhum dado fiscal das empresas."
+                    description="Provedor fiscal da plataforma, empresas emitentes, homologação e liberação. Por empresa, só a situação e as ações administrativas; nenhum dado fiscal do cliente."
                 />
-                <dl className="grid gap-3 sm:grid-cols-4">
-                    {[
-                        [
-                            'Autorizados (30 dias)',
-                            indicators.authorized_last_30_days,
-                        ],
-                        ['Rejeitados/denegados', indicators.rejected],
-                        ['Pendentes', indicators.pending],
-                        ['Notificações com falha', indicators.failed_events],
-                    ].map(([label, value]) => (
-                        <div key={label} className="rounded-lg border p-3">
-                            <dt className="text-sm text-muted-foreground">
-                                {label}
-                            </dt>
-                            <dd className="text-xl font-semibold">{value}</dd>
-                        </div>
-                    ))}
-                </dl>
-                <section
-                    aria-label="Processos da plataforma"
-                    className="flex flex-wrap gap-3 text-sm"
-                >
-                    {(
-                        [
-                            ['scheduler', 'Agendador'],
-                            ['queue', 'Worker da fila'],
-                        ] as const
-                    ).map(([key, label]) => (
-                        <p
-                            key={key}
-                            className={`rounded-lg border px-3 py-2 ${processes[key].healthy ? 'border-emerald-500/50' : 'border-destructive/50 text-destructive'}`}
-                        >
-                            {label}:{' '}
-                            {processes[key].minutes === null
-                                ? 'sem sinal (processo não iniciado)'
-                                : `último sinal há ${processes[key].minutes} min${processes[key].healthy ? '' : ' — verifique o processo'}`}
-                        </p>
-                    ))}
-                    <p className="self-center text-xs text-muted-foreground">
-                        Transmissão, arquivos, notificações e conciliação fiscal
-                        dependem dos dois.
-                    </p>
-                </section>
-                {providers.map((provider) => (
-                    <ProviderCard
-                        key={provider.id}
-                        provider={provider}
-                        types={types}
-                    />
-                ))}
-                <section className="space-y-3">
-                    <div>
-                        <h3 className="font-medium">Empresas</h3>
-                        <p className="text-sm text-muted-foreground">
-                            O módulo é habilitado por empresa em{' '}
-                            <Link
-                                className="underline underline-offset-4"
-                                href={companiesIndex()}
-                            >
-                                Empresas
-                            </Link>
-                            . Aqui: documentos liberados, bloqueio, conferência
-                            do responsável e produção por tipo, só depois da
-                            homologação.
-                        </p>
-                    </div>
-                    {companies.length === 0 && (
-                        <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
-                            Nenhuma empresa configurou a emissão fiscal.
-                        </p>
-                    )}
-                    {companies.map((company) => (
-                        <CompanyCard key={company.id} company={company} />
-                    ))}
-                </section>
+                <p className="text-sm text-muted-foreground">
+                    O módulo é habilitado por empresa em{' '}
+                    <Link
+                        className="underline underline-offset-4"
+                        href={companiesIndex()}
+                    >
+                        Empresas
+                    </Link>
+                    .
+                </p>
+
+                <Tabs
+                    label="Central fiscal"
+                    tabs={[
+                        {
+                            key: 'companies',
+                            label: 'Empresas emitentes',
+                            content: (
+                                <CompaniesTab
+                                    companies={companies}
+                                    filters={filters}
+                                    onOpen={open}
+                                />
+                            ),
+                        },
+                        {
+                            key: 'release',
+                            label: 'Homologação e liberação',
+                            content: (
+                                <ReleaseTab
+                                    companies={companies.data}
+                                    onOpen={open}
+                                />
+                            ),
+                        },
+                        {
+                            key: 'monitoring',
+                            label: 'Monitoramento',
+                            content: (
+                                <MonitoringTab
+                                    indicators={indicators}
+                                    processes={processes}
+                                />
+                            ),
+                        },
+                        {
+                            key: 'diagnosis',
+                            label: 'Diagnóstico',
+                            content: (
+                                <DiagnosisTab
+                                    companies={companies.data}
+                                    onOpen={open}
+                                />
+                            ),
+                        },
+                        {
+                            key: 'provider',
+                            label: 'Configuração da Spedy',
+                            content: (
+                                <div className="space-y-6">
+                                    {providers.map((provider) => (
+                                        <ProviderCard
+                                            key={provider.id}
+                                            provider={provider}
+                                            types={types}
+                                        />
+                                    ))}
+                                </div>
+                            ),
+                        },
+                    ]}
+                />
             </div>
+
+            <Sheet
+                open={activeCompany !== null}
+                onOpenChange={(value) => !value && setActive(null)}
+            >
+                <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
+                    {activeCompany && active && (
+                        <>
+                            <SheetHeader>
+                                <SheetTitle>{activeCompany.company}</SheetTitle>
+                                <SheetDescription>
+                                    Ações administrativas da empresa emitente.
+                                </SheetDescription>
+                            </SheetHeader>
+                            <div className="px-4 pb-6">
+                                <CompanyFiscalPanel
+                                    company={activeCompany}
+                                    tab={active.tab}
+                                />
+                            </div>
+                        </>
+                    )}
+                </SheetContent>
+            </Sheet>
         </>
     );
 }

@@ -24,7 +24,7 @@ test('the root admin authorizes products without customers and the seed enables 
     $this->post("/rootadmin/companies/{$company->id}/modules/{$module->id}")->assertRedirect('/rootadmin/companies')->assertSessionHasNoErrors();
 
     $this->get('/rootadmin/companies')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
-        ->component('root-admin/companies')->where('companies.0.active_modules', [$module->id]));
+        ->component('root-admin/companies')->where('companies.data.0.active_modules', [$module->id]));
     expect(AuditLog::query()->where('event', 'module.activated')->where('company_id', $company->id)->exists())->toBeTrue();
 });
 

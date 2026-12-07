@@ -32,18 +32,43 @@ class FiscalSettingsService
     public function save(Company $company, User $user, array $data): FiscalSetting
     {
         $setting = $this->module->settings($company);
-        $setting->fill([
-            ...collect($data)->only(['legal_name', 'trade_name', 'state_registration', 'municipal_registration', 'email', 'phone', 'city_code', 'tax_regime', 'environment', 'nfce_csc_id'])->all(),
-            'cnpj' => preg_replace('/\D+/', '', (string) ($data['cnpj'] ?? '')) ?: null,
-            'address' => $data['address'] ?? $setting->address,
-            'enabled_types' => array_values(array_intersect(array_map(fn (DocumentType $type): string => $type->value, DocumentType::cases()), (array) ($data['enabled_types'] ?? []))),
-            'series' => $data['series'] ?? $setting->series,
-            'nfse' => $data['nfse'] ?? $setting->nfse,
-            'product_defaults' => $data['product_defaults'] ?? $setting->product_defaults,
-            'ibs_cbs' => array_key_exists('ibs_cbs', $data) ? $this->ibsCbs((array) $data['ibs_cbs']) : $setting->ibs_cbs,
-            'readiness' => array_key_exists('readiness', $data) ? ['sefaz_accreditation' => (bool) ($data['readiness']['sefaz_accreditation'] ?? false), 'city_accreditation' => (bool) ($data['readiness']['city_accreditation'] ?? false)] : $setting->readiness,
-            'provider' => $data['provider'] ?? $setting->provider ?? 'spedy',
-        ]);
+
+        // Atualização parcial: cada categoria envia só os próprios campos. Ausente = preservado (nunca zerado).
+        $attributes = collect($data)->only(['legal_name', 'trade_name', 'state_registration', 'municipal_registration', 'email', 'phone', 'city_code', 'tax_regime', 'environment', 'nfce_csc_id'])->all();
+
+        if (array_key_exists('cnpj', $data)) {
+            $attributes['cnpj'] = preg_replace('/\D+/', '', (string) $data['cnpj']) ?: null;
+        }
+
+        if (array_key_exists('address', $data)) {
+            $attributes['address'] = array_replace($setting->address ?? [], (array) $data['address']);
+        }
+
+        if (array_key_exists('enabled_types', $data)) {
+            $attributes['enabled_types'] = array_values(array_intersect(array_map(fn (DocumentType $type): string => $type->value, DocumentType::cases()), (array) $data['enabled_types']));
+        }
+
+        if (array_key_exists('series', $data)) {
+            $attributes['series'] = array_replace($setting->series ?? [], (array) $data['series']);
+        }
+
+        if (array_key_exists('nfse', $data)) {
+            $attributes['nfse'] = (array) $data['nfse'];
+        }
+
+        if (array_key_exists('product_defaults', $data)) {
+            $attributes['product_defaults'] = (array) $data['product_defaults'];
+        }
+
+        if (array_key_exists('ibs_cbs', $data)) {
+            $attributes['ibs_cbs'] = $this->ibsCbs((array) $data['ibs_cbs']);
+        }
+
+        if (array_key_exists('readiness', $data)) {
+            $attributes['readiness'] = ['sefaz_accreditation' => (bool) ($data['readiness']['sefaz_accreditation'] ?? false), 'city_accreditation' => (bool) ($data['readiness']['city_accreditation'] ?? false)];
+        }
+
+        $setting->fill([...$attributes, 'provider' => $data['provider'] ?? $setting->provider ?? 'spedy']);
 
         // CSC só é substituído quando informado; nunca é devolvido às telas.
         if (filled($data['nfce_csc'] ?? null)) {
@@ -333,6 +358,66 @@ class FiscalSettingsService
     }
 
     /**
+     * Situação de cada categoria de edição da configuração fiscal (o roteiro completo continua em checklist()).
+     * Prioridade: pendente > atenção > concluída > não se aplica.
+     *
+     * @param  list<array{key: string, label: string, status: string, detail: string, anchor: string|null}>  $checklist
+     * @return list<array{key: string, label: string, status: string, detail: string}>
+     */
+    public function categories(FiscalSetting $setting, array $checklist): array
+    {
+        $step = fn (string $key): array => collect($checklist)->firstWhere('key', $key) ?? ['status' => 'skipped', 'detail' => ''];
+        $types = array_values(array_filter(DocumentType::cases(), fn (DocumentType $type): bool => $setting->enables($type)));
+        $sefazTypes = array_values(array_filter($types, fn (DocumentType $type): bool => $type !== DocumentType::Nfse));
+        $identifier = $setting->provider ?? 'spedy';
+        $notReleased = array_map(fn (DocumentType $type): string => $type->shortLabel(), array_filter($types, fn (DocumentType $type): bool => ! $this->providers->allowsType($identifier, $type)));
+        $withoutSeries = array_map(fn (DocumentType $type): string => $type->shortLabel(), array_filter($sefazTypes, fn (DocumentType $type): bool => blank($setting->series[$type->value] ?? null)));
+        $ibsMode = $setting->ibsCbsMode();
+        $regimeConfirmed = filled($setting->tax_regime) && $setting->tax_settings_confirmed_at !== null;
+
+        $categories = [
+            ['key' => 'emitter', 'label' => 'Dados do emitente', 'status' => $this->worst([$step('company')['status'], $step('registrations')['status']]), 'detail' => $step('company')['status'] === 'done' ? $step('registrations')['detail'] : $step('company')['detail']],
+            ['key' => 'modalities', 'label' => 'Modalidades fiscais', 'status' => match (true) {
+                $types === [] => 'pending',
+                $notReleased !== [] => 'attention',
+                default => 'done',
+            }, 'detail' => match (true) {
+                $types === [] => 'Escolha ao menos uma modalidade (NF-e, NFC-e ou NFS-e).',
+                $notReleased !== [] => 'Não liberadas pela plataforma: '.implode(', ', $notReleased).'.',
+                default => 'Emitindo: '.implode(', ', array_map(fn (DocumentType $type): string => $type->shortLabel(), $types)).'.',
+            }],
+            ['key' => 'certificate', 'label' => 'Certificado digital', 'status' => $step('certificate')['status'], 'detail' => $step('certificate')['detail']],
+            ['key' => 'tax', 'label' => 'Regime e configuração tributária', 'status' => match (true) {
+                ! filled($setting->tax_regime) => 'pending',
+                ! $regimeConfirmed => 'pending',
+                default => 'done',
+            }, 'detail' => match (true) {
+                ! filled($setting->tax_regime) => 'Selecione o regime tributário.',
+                ! $regimeConfirmed => 'Revise os padrões tributários com o contador e confirme.',
+                default => 'Regime confirmado'.($setting->tax_settings_confirmed_by ? " por {$setting->tax_settings_confirmed_by}" : '').'.',
+            }],
+            ['key' => 'ibs_cbs', 'label' => 'Reforma tributária (IBS/CBS)', 'status' => match (true) {
+                $ibsMode !== null => 'done',
+                $setting->isRegimeNormal() => 'pending',
+                default => 'attention',
+            }, 'detail' => match (true) {
+                $ibsMode !== null => 'Tratamento definido pelo contador.',
+                $setting->isRegimeNormal() => 'Obrigatório no Regime Normal: defina com o contador.',
+                default => 'Confirme com o contador se a empresa já deve informar IBS/CBS.',
+            }],
+            ['key' => 'nfse', 'label' => 'NFS-e', 'status' => $step('city')['status'], 'detail' => $step('city')['detail']],
+            ['key' => 'sefaz', 'label' => 'NF-e e NFC-e', 'status' => $sefazTypes === [] ? 'skipped' : $this->worst([$withoutSeries === [] ? 'done' : 'attention', $step('csc')['status'], $step('accreditation')['status']]), 'detail' => match (true) {
+                $sefazTypes === [] => 'NF-e e NFC-e não habilitadas.',
+                $withoutSeries !== [] => 'Sem série definida para '.implode(', ', $withoutSeries).' (será usada a série 1).',
+                $step('csc')['status'] === 'pending' => $step('csc')['detail'],
+                default => $step('accreditation')['detail'],
+            }],
+        ];
+
+        return $categories;
+    }
+
+    /**
      * Tipos com evidência de homologação: ao menos um documento autorizado no ambiente de homologação.
      *
      * @return list<string>
@@ -354,6 +439,16 @@ class FiscalSettingsService
         $digits = fn (string $key): ?string => filled($data[$key] ?? null) ? (string) preg_replace('/\D+/', '', (string) $data[$key]) : null;
 
         return ['mode' => $mode, 'cst' => $digits('cst'), 'classification' => $digits('classification'), 'nfse_cst' => $digits('nfse_cst'), 'nfse_classification' => $digits('nfse_classification'), 'nfse_operation_indicator' => $digits('nfse_operation_indicator')];
+    }
+
+    /**
+     * @param  list<string>  $statuses
+     */
+    private function worst(array $statuses): string
+    {
+        $priority = ['skipped' => 0, 'done' => 1, 'attention' => 2, 'pending' => 3];
+
+        return collect($statuses)->sortByDesc(fn (string $status): int => $priority[$status] ?? 0)->first() ?? 'skipped';
     }
 
     private function provider(FiscalSetting $setting): FiscalProvider

@@ -1,4 +1,5 @@
 import { Head, router } from '@inertiajs/react';
+import { DataTable, Td } from '@/components/data-table';
 import Heading from '@/components/heading';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -95,16 +96,25 @@ export default function RootAdminPayments({
 
                 <section aria-label="Provedores" className="space-y-3">
                     <h3 className="font-medium">Provedores</h3>
-                    <ul className="grid gap-3 md:grid-cols-2">
+                    <DataTable
+                        columns={[
+                            { label: 'Provedor' },
+                            { label: 'Situação' },
+                            { label: 'Recursos' },
+                            { label: 'Contas' },
+                            {
+                                label: 'Ação',
+                                srOnly: true,
+                                className: 'text-right',
+                            },
+                        ]}
+                        isEmpty={providers.length === 0}
+                        empty="Nenhum provedor disponível na plataforma."
+                    >
                         {providers.map((provider) => (
-                            <li
-                                key={provider.id}
-                                className="space-y-2 rounded-lg border p-4"
-                            >
-                                <div className="flex items-center justify-between gap-2">
-                                    <p className="font-medium">
-                                        {provider.name}
-                                    </p>
+                            <tr key={provider.id}>
+                                <Td className="font-medium">{provider.name}</Td>
+                                <Td>
                                     <Badge
                                         variant={
                                             provider.is_available
@@ -116,44 +126,48 @@ export default function RootAdminPayments({
                                             ? 'Disponível'
                                             : 'Indisponível'}
                                     </Badge>
-                                </div>
-                                <p className="flex flex-wrap gap-1 text-xs">
-                                    {Object.entries(provider.capabilities)
-                                        .filter(([, enabled]) => enabled)
-                                        .map(([key]) => (
-                                            <Badge
-                                                key={key}
-                                                variant="secondary"
-                                            >
-                                                {CAPABILITY_LABELS[key] ?? key}
-                                            </Badge>
-                                        ))}
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                    {provider.accounts} conta(s) configurada(s)
-                                    por empresas.
-                                </p>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() =>
-                                        router.patch(
-                                            update.url(provider.id),
-                                            {
-                                                is_available:
-                                                    !provider.is_available,
-                                            },
-                                            { preserveScroll: true },
-                                        )
-                                    }
-                                >
-                                    {provider.is_available
-                                        ? 'Tornar indisponível'
-                                        : 'Disponibilizar para as empresas'}
-                                </Button>
-                            </li>
+                                </Td>
+                                <Td>
+                                    <span className="flex flex-wrap gap-1">
+                                        {Object.entries(provider.capabilities)
+                                            .filter(([, enabled]) => enabled)
+                                            .map(([key]) => (
+                                                <Badge
+                                                    key={key}
+                                                    variant="secondary"
+                                                >
+                                                    {CAPABILITY_LABELS[key] ??
+                                                        key}
+                                                </Badge>
+                                            ))}
+                                    </span>
+                                </Td>
+                                <Td className="text-muted-foreground">
+                                    {provider.accounts}
+                                </Td>
+                                <Td className="text-right">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() =>
+                                            router.patch(
+                                                update.url(provider.id),
+                                                {
+                                                    is_available:
+                                                        !provider.is_available,
+                                                },
+                                                { preserveScroll: true },
+                                            )
+                                        }
+                                    >
+                                        {provider.is_available
+                                            ? 'Tornar indisponível'
+                                            : 'Disponibilizar'}
+                                    </Button>
+                                </Td>
+                            </tr>
                         ))}
-                    </ul>
+                    </DataTable>
                 </section>
 
                 <section
@@ -161,93 +175,89 @@ export default function RootAdminPayments({
                     className="space-y-3"
                 >
                     <h3 className="font-medium">Integrações com falha</h3>
-                    <ul className="divide-y rounded-lg border text-sm">
-                        {failing.length === 0 && (
-                            <li className="p-4 text-muted-foreground">
-                                Nenhuma integração com falha.
-                            </li>
-                        )}
+                    <DataTable
+                        columns={[
+                            { label: 'Empresa' },
+                            { label: 'Provedor' },
+                            { label: 'Ambiente' },
+                            { label: 'Situação' },
+                            { label: 'Último erro' },
+                            { label: 'Atualizada em' },
+                        ]}
+                        isEmpty={failing.length === 0}
+                        empty="Nenhuma integração com falha."
+                    >
                         {failing.map((account) => (
-                            <li key={account.id} className="p-3">
-                                <span className="font-medium">
+                            <tr key={account.id}>
+                                <Td className="font-medium">
                                     {account.company ?? '—'}
-                                </span>{' '}
-                                · {account.provider} (
-                                {account.environment === 'production'
-                                    ? 'produção'
-                                    : 'homologação'}
-                                ) · {account.status_label}
-                                {account.last_error && (
-                                    <span className="block text-xs text-muted-foreground">
-                                        {account.last_error}
-                                    </span>
-                                )}
-                            </li>
+                                </Td>
+                                <Td>{account.provider}</Td>
+                                <Td>
+                                    {account.environment === 'production'
+                                        ? 'Produção'
+                                        : 'Homologação'}
+                                </Td>
+                                <Td>
+                                    <Badge variant="destructive">
+                                        {account.status_label}
+                                    </Badge>
+                                </Td>
+                                <Td className="max-w-xs text-xs text-muted-foreground">
+                                    {account.last_error ?? '—'}
+                                </Td>
+                                <Td className="whitespace-nowrap text-muted-foreground">
+                                    {account.updated_at
+                                        ? formatDateTime(account.updated_at)
+                                        : '—'}
+                                </Td>
+                            </tr>
                         ))}
-                    </ul>
+                    </DataTable>
                 </section>
 
                 <section aria-label="Eventos técnicos" className="space-y-3">
                     <h3 className="font-medium">Últimos eventos de webhook</h3>
-                    <div className="overflow-x-auto rounded-lg border">
-                        <table className="w-full text-sm">
-                            <thead className="bg-muted/50 text-left">
-                                <tr>
-                                    <th className="p-3">Recebido em</th>
-                                    <th className="p-3">Empresa</th>
-                                    <th className="p-3">Provedor</th>
-                                    <th className="p-3">Situação</th>
-                                    <th className="p-3">Erro</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {events.length === 0 && (
-                                    <tr>
-                                        <td
-                                            colSpan={5}
-                                            className="p-6 text-center text-muted-foreground"
-                                        >
-                                            Nenhum evento recebido.
-                                        </td>
-                                    </tr>
-                                )}
-                                {events.map((event) => (
-                                    <tr key={event.id} className="border-t">
-                                        <td className="p-3 whitespace-nowrap">
-                                            {event.created_at
-                                                ? formatDateTime(
-                                                      event.created_at,
-                                                  )
-                                                : '—'}
-                                        </td>
-                                        <td className="p-3">
-                                            {event.company ?? '—'}
-                                        </td>
-                                        <td className="p-3">
-                                            {event.provider}
-                                        </td>
-                                        <td className="p-3">
-                                            <Badge
-                                                variant={
-                                                    event.status === 'failed'
-                                                        ? 'destructive'
-                                                        : 'outline'
-                                                }
-                                            >
-                                                {event.status_label}
-                                            </Badge>{' '}
-                                            <span className="text-xs text-muted-foreground">
-                                                ({event.attempts})
-                                            </span>
-                                        </td>
-                                        <td className="p-3 text-xs">
-                                            {event.error ?? '—'}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                    <DataTable
+                        columns={[
+                            { label: 'Recebido em' },
+                            { label: 'Empresa' },
+                            { label: 'Provedor' },
+                            { label: 'Situação' },
+                            { label: 'Erro' },
+                        ]}
+                        isEmpty={events.length === 0}
+                        empty="Nenhum evento recebido."
+                    >
+                        {events.map((event) => (
+                            <tr key={event.id}>
+                                <Td className="whitespace-nowrap text-muted-foreground">
+                                    {event.created_at
+                                        ? formatDateTime(event.created_at)
+                                        : '—'}
+                                </Td>
+                                <Td>{event.company ?? '—'}</Td>
+                                <Td>{event.provider}</Td>
+                                <Td>
+                                    <Badge
+                                        variant={
+                                            event.status === 'failed'
+                                                ? 'destructive'
+                                                : 'outline'
+                                        }
+                                    >
+                                        {event.status_label}
+                                    </Badge>{' '}
+                                    <span className="text-xs text-muted-foreground">
+                                        ({event.attempts})
+                                    </span>
+                                </Td>
+                                <Td className="max-w-xs text-xs">
+                                    {event.error ?? '—'}
+                                </Td>
+                            </tr>
+                        ))}
+                    </DataTable>
                 </section>
             </div>
         </>

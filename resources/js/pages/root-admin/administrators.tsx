@@ -1,5 +1,6 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
+import { DataTable, Td } from '@/components/data-table';
 import FormField from '@/components/form-field';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
@@ -254,31 +255,47 @@ export default function PlatformAdministrators({
                     <CreateAdministratorDialog />
                 </div>
                 <InputError message={errors.administrator} />
-                <ul className="divide-y rounded-lg border">
+                <DataTable
+                    columns={[
+                        { label: 'Administrador' },
+                        { label: 'Desde' },
+                        {
+                            label: 'Ações',
+                            srOnly: true,
+                            className: 'text-right',
+                        },
+                    ]}
+                    isEmpty={administrators.length === 0}
+                    empty="Nenhum administrador cadastrado."
+                >
                     {administrators.map((administrator) => (
-                        <li
-                            key={administrator.id}
-                            className="flex flex-wrap items-center justify-between gap-3 p-4"
-                        >
-                            <span>
+                        <tr key={administrator.id}>
+                            <Td className="align-top">
                                 <span className="font-medium">
                                     {administrator.name}
                                 </span>{' '}
                                 {administrator.is_current && (
                                     <Badge variant="secondary">Você</Badge>
                                 )}
-                                <span className="block text-sm text-muted-foreground">
+                                <span className="block text-xs text-muted-foreground">
                                     {administrator.email}
-                                    {administrator.created_at &&
-                                        ` · desde ${formatDateTime(administrator.created_at)}`}
                                 </span>
-                            </span>
-                            {administrators.length > 1 && (
-                                <RevokeDialog administrator={administrator} />
-                            )}
-                        </li>
+                            </Td>
+                            <Td className="align-top whitespace-nowrap text-muted-foreground">
+                                {administrator.created_at
+                                    ? formatDateTime(administrator.created_at)
+                                    : '—'}
+                            </Td>
+                            <Td className="text-right align-top">
+                                {administrators.length > 1 && (
+                                    <RevokeDialog
+                                        administrator={administrator}
+                                    />
+                                )}
+                            </Td>
+                        </tr>
                     ))}
-                </ul>
+                </DataTable>
             </div>
         </>
     );

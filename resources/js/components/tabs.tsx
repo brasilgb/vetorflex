@@ -4,9 +4,17 @@ import { cn } from '@/lib/utils';
 
 export type Tab = { key: string; label: string; content: ReactNode };
 
-export default function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
+export default function Tabs({
+    label,
+    tabs,
+    initialKey,
+}: {
+    label: string;
+    tabs: Tab[];
+    initialKey?: string;
+}) {
     const id = useId();
-    const [selectedKey, setSelectedKey] = useState(tabs[0].key);
+    const [selectedKey, setSelectedKey] = useState(initialKey ?? tabs[0].key);
     const selected = tabs.find(({ key }) => key === selectedKey) ?? tabs[0];
 
     function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
