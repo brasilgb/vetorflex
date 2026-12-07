@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import { DataTable, Td } from '@/components/data-table';
 import Heading from '@/components/heading';
 import { Badge } from '@/components/ui/badge';
 import { useTenant } from '@/hooks/use-tenant';
@@ -192,19 +193,34 @@ export default function PlatformOverview({
                                 Catálogo
                             </Link>
                         </div>
-                        <ul className="divide-y text-sm">
+                        <DataTable
+                            columns={[
+                                { label: 'Aplicação' },
+                                { label: 'Situação' },
+                                {
+                                    label: 'Empresas ativas',
+                                    className: 'text-right',
+                                },
+                            ]}
+                            isEmpty={moduleRows.length === 0}
+                            empty="Nenhuma aplicação no catálogo."
+                        >
                             {[...moduleRows]
                                 .sort(
-                                    (a, b) =>
-                                        b.active_companies - a.active_companies,
+                                    (x, y) =>
+                                        y.active_companies - x.active_companies,
                                 )
                                 .map((module) => (
-                                    <li
-                                        key={module.id}
-                                        className="flex flex-wrap items-center justify-between gap-2 py-2"
-                                    >
-                                        <span className="flex flex-wrap items-center gap-2">
+                                    <tr key={module.id}>
+                                        <Td className="font-medium">
                                             {module.name}
+                                            {module.commercially_available && (
+                                                <Badge className="ml-2">
+                                                    À venda
+                                                </Badge>
+                                            )}
+                                        </Td>
+                                        <Td>
                                             <Badge
                                                 variant={
                                                     module.development_status ===
@@ -218,16 +234,13 @@ export default function PlatformOverview({
                                                     ? 'Implementado'
                                                     : 'Em desenvolvimento'}
                                             </Badge>
-                                            {module.commercially_available && (
-                                                <Badge>À venda</Badge>
-                                            )}
-                                        </span>
-                                        <span className="text-muted-foreground">
-                                            {module.active_companies} empresa(s)
-                                        </span>
-                                    </li>
+                                        </Td>
+                                        <Td className="text-right tabular-nums">
+                                            {module.active_companies}
+                                        </Td>
+                                    </tr>
                                 ))}
-                        </ul>
+                        </DataTable>
                         {commercial.modules_per_company.length > 0 && (
                             <div className="space-y-1 border-t pt-3 text-sm">
                                 <h4 className="font-medium">
@@ -256,27 +269,31 @@ export default function PlatformOverview({
                                 Auditoria completa
                             </Link>
                         </div>
-                        {recent.length === 0 ? (
-                            <p className="text-sm text-muted-foreground">
-                                Nenhum registro de auditoria.
-                            </p>
-                        ) : (
-                            <ul className="divide-y text-sm">
-                                {recent.map((entry) => (
-                                    <li key={entry.id} className="py-2">
-                                        <span className="font-mono text-xs">
-                                            {entry.event}
-                                        </span>
-                                        <span className="block text-xs text-muted-foreground">
-                                            {formatDateTime(entry.occurred_at)}{' '}
-                                            · {entry.user ?? 'Sistema'}
-                                            {entry.company &&
-                                                ` · ${entry.company}`}
-                                        </span>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
+                        <DataTable
+                            columns={[
+                                { label: 'Quando' },
+                                { label: 'Evento' },
+                                { label: 'Usuário' },
+                                { label: 'Empresa' },
+                            ]}
+                            isEmpty={recent.length === 0}
+                            empty="Nenhum registro de auditoria."
+                        >
+                            {recent.map((entry) => (
+                                <tr key={entry.id}>
+                                    <Td className="whitespace-nowrap text-muted-foreground">
+                                        {formatDateTime(entry.occurred_at)}
+                                    </Td>
+                                    <Td className="font-mono text-xs">
+                                        {entry.event}
+                                    </Td>
+                                    <Td>{entry.user ?? 'Sistema'}</Td>
+                                    <Td className="text-muted-foreground">
+                                        {entry.company ?? '—'}
+                                    </Td>
+                                </tr>
+                            ))}
+                        </DataTable>
                     </section>
                 </div>
             </div>

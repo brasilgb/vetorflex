@@ -1,6 +1,7 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import ApplicationIcon from '@/components/commercial/application-icon';
+import { DataTable, Td } from '@/components/data-table';
 import FormField from '@/components/form-field';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
@@ -260,32 +261,54 @@ export default function Modules({ modules }: { modules: PlatformModule[] }) {
                     description="Fonte única do cardápio público. Disponibilizar comercialmente não ativa a aplicação em nenhuma empresa."
                 />
                 <InputError message={errors.commercially_available} />
-                <div className="grid gap-4 md:grid-cols-2">
+                <DataTable
+                    columns={[
+                        { label: 'Aplicação' },
+                        { label: 'Situação' },
+                        { label: 'Desenvolvimento' },
+                        { label: 'Valor mensal' },
+                        {
+                            label: 'Ações',
+                            srOnly: true,
+                            className: 'text-right',
+                        },
+                    ]}
+                    isEmpty={modules.length === 0}
+                    empty="Nenhuma aplicação cadastrada no catálogo."
+                >
                     {modules.map((module) => {
                         const isImplemented =
                             module.development_status === 'implemented';
+                        const requires = (module.dependencies ?? []).map(
+                            nameOf,
+                        );
 
                         return (
-                            <article
-                                className="space-y-3 rounded-lg border p-4"
-                                key={module.id}
-                            >
-                                <div className="flex items-start justify-between gap-3">
+                            <tr key={module.id}>
+                                <Td className="align-top">
                                     <div className="flex items-start gap-3">
                                         <ApplicationIcon
                                             name={module.icon}
-                                            className="mt-0.5 size-5 text-brand"
+                                            className="mt-0.5 size-5 shrink-0 text-brand"
                                         />
                                         <div>
-                                            <h2 className="font-medium">
+                                            <p className="font-medium">
                                                 {module.name}
-                                            </h2>
-                                            <p className="text-sm text-muted-foreground">
-                                                {module.tagline ??
-                                                    module.description}
                                             </p>
+                                            <p className="text-xs text-muted-foreground">
+                                                {module.identifier} ·{' '}
+                                                {module.category} · ordem{' '}
+                                                {module.sort_order}
+                                            </p>
+                                            {requires.length > 0 && (
+                                                <p className="text-xs text-muted-foreground">
+                                                    Requer {requires.join(', ')}
+                                                </p>
+                                            )}
                                         </div>
                                     </div>
+                                </Td>
+                                <Td className="align-top">
                                     <Badge
                                         variant={
                                             module.commercially_available
@@ -297,53 +320,58 @@ export default function Modules({ modules }: { modules: PlatformModule[] }) {
                                             ? 'À venda'
                                             : 'Fora da venda'}
                                     </Badge>
-                                </div>
-                                <p className="text-xs text-muted-foreground">
-                                    {module.identifier} · versão{' '}
-                                    {module.version} ·{' '}
-                                    {isImplemented
-                                        ? 'implementado'
-                                        : 'em desenvolvimento'}{' '}
-                                    · {module.permissions?.length ?? 0}{' '}
-                                    permissões · {module.category} · ordem{' '}
-                                    {module.sort_order}
-                                    {(module.dependencies ?? []).length > 0 &&
-                                        ` · requer ${(module.dependencies ?? []).map(nameOf).join(', ')}`}
-                                </p>
-                                <p className="text-sm font-medium">
+                                </Td>
+                                <Td className="align-top text-xs text-muted-foreground">
+                                    <span className="block">
+                                        {isImplemented
+                                            ? 'Implementado'
+                                            : 'Em desenvolvimento'}
+                                    </span>
+                                    <span className="block">
+                                        Versão {module.version} ·{' '}
+                                        {module.permissions?.length ?? 0}{' '}
+                                        permissões
+                                    </span>
+                                </Td>
+                                <Td className="align-top whitespace-nowrap">
                                     {module.monthly_price
                                         ? `${formatMoney(module.monthly_price)}/mês`
-                                        : 'Valor sob consulta'}
-                                </p>
-                                <div className="flex flex-wrap gap-2">
-                                    <CommercialDialog module={module} />
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="outline"
-                                        disabled={
-                                            !isImplemented &&
-                                            !module.commercially_available
-                                        }
-                                        onClick={() =>
-                                            router.visit(update(module.id), {
-                                                data: {
-                                                    commercially_available:
-                                                        !module.commercially_available,
-                                                },
-                                                preserveScroll: true,
-                                            })
-                                        }
-                                    >
-                                        {module.commercially_available
-                                            ? 'Retirar da venda'
-                                            : 'Disponibilizar comercialmente'}
-                                    </Button>
-                                </div>
-                            </article>
+                                        : 'Sob consulta'}
+                                </Td>
+                                <Td className="text-right align-top">
+                                    <div className="flex flex-wrap justify-end gap-2">
+                                        <CommercialDialog module={module} />
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={
+                                                !isImplemented &&
+                                                !module.commercially_available
+                                            }
+                                            onClick={() =>
+                                                router.visit(
+                                                    update(module.id),
+                                                    {
+                                                        data: {
+                                                            commercially_available:
+                                                                !module.commercially_available,
+                                                        },
+                                                        preserveScroll: true,
+                                                    },
+                                                )
+                                            }
+                                        >
+                                            {module.commercially_available
+                                                ? 'Retirar da venda'
+                                                : 'Disponibilizar'}
+                                        </Button>
+                                    </div>
+                                </Td>
+                            </tr>
                         );
                     })}
-                </div>
+                </DataTable>
             </section>
         </>
     );
