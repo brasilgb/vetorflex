@@ -206,34 +206,70 @@ test('the setup checklist explains each pending step and where to solve it', fun
     $this->get('/fiscal/settings')->assertInertia(fn ($page) => $page->where('checklist.2.status', 'done')->where('checklist.6.status', 'skipped'));
 });
 
-test('root admin authorizes production before tenant setup, without a test invoice or verified email', function () {
-    fiscalReady($company = Company::factory()->create());
+test('root admin authorizes production before the tenant sets up the issuer, without a test invoice or verified email', function () {
+    $other = Company::factory()->create();
+    fiscalReady($other, ['environment' => 'production']);
+    $company = Company::factory()->create();
     $owner = actingAsFiscalMember($company);
     $owner->forceFill(['email_verified_at' => null])->save();
-    $setting = FiscalSetting::query()->sole();
-    $taxConfirmedAt = $setting->tax_settings_confirmed_at;
-    $setting->update(['tax_settings_confirmed_at' => null, 'allowed_types' => ['nfse']]);
+    FiscalProviderAvailability::query()->update(['environment' => 'production']);
     $admin = User::factory()->create(['is_root_admin' => true]);
 
-    $this->actingAs($admin);
+    // A empresa ainda não abriu o fiscal: a página da empresa no RootAdmin prepara a configuração para a autorização.
+    expect(FiscalSetting::query()->where('company_id', $company->id)->exists())->toBeFalse();
+    $this->actingAs($admin)->get("/rootadmin/companies/{$company->id}?tab=fiscal")->assertOk()
+        ->assertInertia(fn ($page) => $page->where('fiscal.is_registered', false)->where('fiscal.released_types', [])->where('fiscal.homologated_types', []));
+    $setting = FiscalSetting::query()->where('company_id', $company->id)->sole();
+    expect($setting->enabled_types)->toBe([]);
+
+    $this->patch("/rootadmin/fiscal/companies/{$setting->id}/access", ['all' => false, 'allowed_types' => ['nfse']])->assertSessionHasNoErrors();
     $this->patch("/rootadmin/fiscal/companies/{$setting->id}/release", ['released_types' => ['nfse', 'nfe']])->assertSessionHasErrors('released_types');
     $this->patch("/rootadmin/fiscal/companies/{$setting->id}/release", ['released_types' => ['nfse']])->assertSessionHasNoErrors();
-
     expect($setting->refresh())->released_types->toBe(['nfse'])->production_released_by->toBe($admin->name)
         ->and($owner->refresh()->email_verified_at)->toBeNull();
-    $this->get('/rootadmin/fiscal')->assertOk()->assertInertia(fn ($page) => $page->where('companies.data.0.released_types', ['nfse'])
-        ->where('companies.data.0.homologated_types', [])->has('companies.data.0.types', 3));
-    // Em produção, só a NFS-e liberada pode ser emitida.
-    FiscalProviderAvailability::query()->update(['environment' => 'production']);
+
+    // Com a autorização dada, a emissão segue bloqueada pelas pendências técnicas do cadastro.
+    actingAsFiscalMember($company, user: $owner);
     $setting->update(['environment' => 'production']);
     $settings = app(FiscalSettingsService::class);
-    expect($settings->blockers($setting->refresh(), DocumentType::Nfse))->toContain('Confirme os dados tributários (regime e padrões) nas configurações fiscais.');
-    $setting->update(['tax_settings_confirmed_at' => $taxConfirmedAt]);
-    expect($settings->blockers($setting->refresh(), DocumentType::Nfse))->toBe([])
-        ->and($settings->blockers($setting, DocumentType::Nfe))->toContain('NF-e não está liberada para esta empresa. Contate o suporte para habilitar.');
+    expect($settings->blockers($setting->refresh(), DocumentType::Nfse))->toContain('Habilite a NFS-e nas configurações fiscais.', 'Cadastre a empresa como emissora no provedor fiscal.', 'Envie o certificado digital A1 da empresa.')
+        ->not->toContain('A emissão de NFS-e em produção ainda não foi liberada pela plataforma para esta empresa.');
+    $this->post('/fiscal/documents', nfseDraftData())->assertSessionHasNoErrors();
+    $draft = FiscalDocument::query()->where('company_id', $company->id)->latest('id')->firstOrFail();
+    $this->post("/fiscal/documents/{$draft->id}/issue")->assertSessionHasErrors('fiscal');
+    expect($draft->refresh()->status)->toBe(FiscalStatus::Draft);
 
-    $this->patch("/rootadmin/fiscal/companies/{$setting->id}/release", ['released_types' => []])->assertSessionHasNoErrors();
+    // Emitente cadastrado e configuração concluída: emite em produção sem nova aprovação e sem e-mail confirmado.
+    fiscalReady($company, ['environment' => 'production']);
+    FiscalProviderAvailability::query()->update(['environment' => 'production']);
+    expect($settings->blockers($setting->refresh(), DocumentType::Nfse))->toBe([])
+        ->and($settings->blockers($setting, DocumentType::Nfe))->toBe(['NF-e não está liberada para esta empresa. Contate o suporte para habilitar.']);
+    $this->post("/fiscal/documents/{$draft->id}/issue")->assertSessionHasNoErrors();
+    expect($draft->refresh()->status)->not->toBe(FiscalStatus::Draft)->and($draft->environment)->toBe('production')
+        ->and($owner->refresh()->email_verified_at)->toBeNull();
+
+    // Tipo não autorizado: recusado.
+    $this->post('/fiscal/documents', nfseDraftData([
+        'type' => 'nfe',
+        'receiver' => ['name' => 'Comprador', 'document' => '11.222.333/0001-81', 'address' => ['postal_code' => '01001000', 'street' => 'Rua A', 'number' => '1', 'district' => 'Centro', 'city' => 'São Paulo', 'state' => 'SP']],
+        'items' => [['description' => 'Caneca', 'quantity' => '2', 'unit_price' => '15.00', 'ncm' => '69120000']],
+    ]));
+    $nfe = FiscalDocument::query()->where('company_id', $company->id)->where('type', 'nfe')->sole();
+    $this->post("/fiscal/documents/{$nfe->id}/issue")->assertSessionHasErrors('fiscal');
+    expect($nfe->refresh()->status)->toBe(FiscalStatus::Draft);
+
+    // A autorização é da empresa: a outra, sem autorização, continua bloqueada em produção.
+    expect($settings->blockers(FiscalSetting::query()->where('company_id', $other->id)->sole(), DocumentType::Nfse))
+        ->toContain('A emissão de NFS-e em produção ainda não foi liberada pela plataforma para esta empresa.');
+
+    // Revogação: a emissão em produção volta a ser recusada.
+    $this->actingAs($admin)->patch("/rootadmin/fiscal/companies/{$setting->id}/release", ['released_types' => []])->assertSessionHasNoErrors();
     expect($setting->refresh())->released_types->toBe([])->production_released_at->toBeNull();
+    actingAsFiscalMember($company, user: $owner);
+    $this->post('/fiscal/documents', nfseDraftData())->assertSessionHasNoErrors();
+    $revoked = FiscalDocument::query()->where('company_id', $company->id)->latest('id')->firstOrFail();
+    $this->post("/fiscal/documents/{$revoked->id}/issue")->assertSessionHasErrors('fiscal');
+    expect($revoked->refresh()->status)->toBe(FiscalStatus::Draft);
 });
 
 test('root admin blocks issuance and limits the document types of a company', function () {
@@ -258,8 +294,6 @@ test('root admin blocks issuance and limits the document types of a company', fu
     expect($blocked->refresh()->status)->toBe(FiscalStatus::Draft)->and($draft?->status)->toBe(FiscalStatus::Authorized);
 
     $this->actingAs($admin)->patch("/rootadmin/fiscal/companies/{$setting->id}/block", ['blocked' => false])->assertSessionHasNoErrors();
-    expect($settings->blockers($setting->refresh(), DocumentType::Nfse))->toContain('Confirme os dados tributários (regime e padrões) nas configurações fiscais.');
-    $setting->update(['tax_settings_confirmed_at' => $taxConfirmedAt]);
     expect($settings->blockers($setting->refresh(), DocumentType::Nfse))->toBe([])
         ->and($settings->blockers($setting, DocumentType::Nfe))->toBe(['NF-e não está liberada para esta empresa. Contate o suporte para habilitar.']);
 });

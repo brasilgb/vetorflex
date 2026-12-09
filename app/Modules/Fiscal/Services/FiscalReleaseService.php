@@ -14,19 +14,6 @@ class FiscalReleaseService
 {
     public function __construct(private FiscalSettingsService $settings, private AuditService $audit) {}
 
-    /** Link assinado do e-mail: confirma somente o e-mail atual do próprio usuário. */
-    public function confirmEmail(User $user, string $hash): void
-    {
-        if (! hash_equals(sha1((string) $user->email), $hash)) {
-            throw ValidationException::withMessages(['email' => 'O link de confirmação não corresponde ao e-mail atual. Peça um novo.']);
-        }
-
-        if ($user->email_verified_at === null) {
-            $user->forceFill(['email_verified_at' => now()])->save();
-            $this->audit->record('fiscal.responsible_email_verified', null, $user, $user);
-        }
-    }
-
     /**
      * Requisitos para liberar a produção do tipo. Lista vazia: pode liberar.
      *

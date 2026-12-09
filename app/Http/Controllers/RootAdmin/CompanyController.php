@@ -15,6 +15,7 @@ use App\Modules\Core\Commerce\CommercialMath;
 use App\Modules\Core\Models\AuditLog;
 use App\Modules\Core\Services\AuditService;
 use App\Modules\Fiscal\Models\FiscalSetting;
+use App\Modules\Fiscal\Services\FiscalModule;
 use App\Modules\Fiscal\Services\FiscalReleaseService;
 use App\Modules\Fiscal\Support\RootAdminFiscalPresenter;
 use App\Modules\ModuleManager\Models\PlatformModule;
@@ -113,14 +114,20 @@ class CompanyController extends Controller
     /** Categorias da página de detalhes da empresa. Cada uma reaproveita o cadastro, a ação ou o componente já existente. */
     public const TABS = ['details', 'modules', 'users', 'subscription', 'payments', 'fiscal', 'history'];
 
-    /** Administração individual da empresa, por categoria. Não cria dados nem regras: apresenta o que já existe. */
-    public function show(Request $request, Company $company, TrialService $trials, RootAdminFiscalPresenter $fiscal, FiscalReleaseService $release): Response
+    /**
+     * Administração individual da empresa, por categoria. Apresenta o que já existe; a única exceção é a configuração
+     * fiscal, preparada com os padrões quando o módulo fiscal está ativo, para que a plataforma autorize os tipos de
+     * nota antes de a empresa cadastrar o emitente.
+     */
+    public function show(Request $request, Company $company, TrialService $trials, RootAdminFiscalPresenter $fiscal, FiscalReleaseService $release, FiscalModule $fiscalModule): Response
     {
         Gate::authorize('viewAny', Company::class);
         $tab = $request->validate(['tab' => ['nullable', Rule::in(self::TABS)]])['tab'] ?? 'details';
         $modules = PlatformModule::query()->orderBy('sort_order')->get(['id', 'identifier', 'name', 'development_status', 'dependencies', 'optional_integrations', 'monthly_price']);
         $active = $company->moduleAssignments()->whereNull('deactivated_at')->pluck('platform_module_id');
-        $setting = FiscalSetting::query()->with('company:id,name')->where('company_id', $company->id)->first();
+        $setting = $fiscalModule->isEnabled($company)
+            ? $fiscalModule->settings($company)->load('company:id,name')
+            : FiscalSetting::query()->with('company:id,name')->where('company_id', $company->id)->first();
 
         return Inertia::render('root-admin/company-show', [
             'tab' => $tab,

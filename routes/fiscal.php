@@ -12,9 +12,6 @@ use Illuminate\Support\Facades\Route;
 | Rotas do módulo Documentos Fiscais (`fiscal`). Toda rota exige o módulo habilitado e `fiscal.view`; as operações
 | exigem, além disso, a permissão individual. A empresa vem sempre do contexto do usuário, nunca da requisição.
 */
-// Link do e-mail de confirmação do responsável: assinado, do próprio usuário conectado, sem depender da empresa ativa.
-Route::get('fiscal/responsible/verify/{user}/{hash}', [FiscalSettingsController::class, 'verifyResponsible'])->middleware(['signed', 'throttle:6,1'])->name('fiscal.responsible.verify');
-
 Route::prefix('fiscal')->name('fiscal.')->middleware(['tenant', 'tenant.records', 'module.permission:fiscal,fiscal.view'])->group(function (): void {
     $permission = fn (string $ability): string => "module.permission:fiscal,fiscal.{$ability}";
 

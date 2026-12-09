@@ -2,13 +2,11 @@
 
 namespace App\Http\Controllers\Fiscal;
 
-use App\Models\User;
 use App\Modules\Fiscal\Enums\DocumentType;
 use App\Modules\Fiscal\Models\FiscalSetting;
 use App\Modules\Fiscal\Providers\FiscalProviderRegistry;
 use App\Modules\Fiscal\Providers\Spedy\SpedyPayloadBuilder;
 use App\Modules\Fiscal\Services\FiscalModule;
-use App\Modules\Fiscal\Services\FiscalReleaseService;
 use App\Modules\Fiscal\Services\FiscalSettingsService;
 use App\Modules\Fiscal\Support\FiscalPresenter;
 use Illuminate\Http\RedirectResponse;
@@ -138,16 +136,6 @@ class FiscalSettingsController extends FiscalController
         $this->toast('Empresa cadastrada como emissora no provedor fiscal.');
 
         return back();
-    }
-
-    /** Link assinado do e-mail de confirmação do responsável. */
-    public function verifyResponsible(Request $request, User $user, string $hash, FiscalReleaseService $release): RedirectResponse
-    {
-        abort_unless($request->user()?->id === $user->id, 403);
-        $release->confirmEmail($user, $hash);
-        $this->toast('E-mail confirmado.');
-
-        return to_route('fiscal.dashboard');
     }
 
     public function certificate(Request $request): RedirectResponse
