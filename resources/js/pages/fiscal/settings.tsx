@@ -21,10 +21,7 @@ import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { useTenant } from '@/hooks/use-tenant';
 import { settings as settingsRoute } from '@/routes/fiscal';
-import {
-    register,
-    responsible as responsibleRoute,
-} from '@/routes/fiscal/settings';
+import { register } from '@/routes/fiscal/settings';
 import type { FiscalChecklistStep, FiscalReadiness, Option } from '@/types';
 
 /** Âncoras do roteiro (checklist) para a categoria ou seção da página que resolve cada etapa. */
@@ -47,7 +44,6 @@ export default function FiscalSettings({
     readiness,
     checklist,
     categories,
-    responsible,
     taxRegimes,
     taxationTypes,
 }: {
@@ -57,13 +53,6 @@ export default function FiscalSettings({
     readiness: FiscalReadiness[];
     checklist: FiscalChecklistStep[];
     categories: FiscalCategory[];
-    responsible: {
-        name: string | null;
-        is_me: boolean;
-        email_verified: boolean;
-        identity_verified_at: string | null;
-        my_email_verified: boolean;
-    };
     taxRegimes: Option[];
     taxationTypes: Option[];
 }) {
@@ -205,41 +194,6 @@ export default function FiscalSettings({
                             Depende da plataforma: o cadastro fica disponível
                             quando a ABrasil liberar a emissão.
                         </p>
-                    )}
-                </section>
-
-                <section
-                    id="responsavel"
-                    aria-label="Responsável pela emissão"
-                    className="scroll-mt-20 space-y-2 rounded-lg border p-4"
-                >
-                    <h3 className="font-medium">Responsável pela emissão</h3>
-                    <p className="text-sm text-muted-foreground">
-                        Para liberar a produção, a plataforma confere a
-                        identidade de quem responde pela emissão fiscal da
-                        empresa. O e-mail do responsável precisa estar
-                        confirmado.
-                    </p>
-                    <p className="text-sm">
-                        {responsible.name
-                            ? `${responsible.name}${responsible.is_me ? ' (você)' : ''}: e-mail ${responsible.email_verified ? 'confirmado' : 'aguardando confirmação'}; identidade ${responsible.identity_verified_at ? `conferida em ${formatDateTime(responsible.identity_verified_at)}` : 'ainda não conferida pela plataforma'}.`
-                            : 'Nenhum responsável indicado.'}
-                    </p>
-                    {(!responsible.is_me || !responsible.my_email_verified) && (
-                        <Button
-                            variant="outline"
-                            onClick={() =>
-                                router.post(
-                                    responsibleRoute.url(),
-                                    {},
-                                    { preserveScroll: true },
-                                )
-                            }
-                        >
-                            {responsible.is_me
-                                ? 'Reenviar e-mail de confirmação'
-                                : 'Sou o responsável pela emissão'}
-                        </Button>
                     )}
                 </section>
             </div>

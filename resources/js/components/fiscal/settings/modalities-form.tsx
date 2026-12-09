@@ -102,7 +102,7 @@ export default function ModalitiesForm({
             <FormField
                 id="environment"
                 label="Ambiente"
-                hint="Produção depende de liberação da plataforma após a homologação."
+                hint="Selecione Produção para emitir notas com validade fiscal."
                 error={errors.environment}
             >
                 <NativeSelect
