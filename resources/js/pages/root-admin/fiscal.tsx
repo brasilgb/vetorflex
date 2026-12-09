@@ -191,7 +191,6 @@ function CompaniesTab({
                                 ) : (
                                     <Badge variant="outline">Liberada</Badge>
                                 )}
-
                             </div>
                         </Td>
                         <Td className="text-right">
@@ -397,7 +396,6 @@ function DiagnosisTab({
                             {company.rejected > 0 && (
                                 <li>{company.rejected} rejeitado(s)</li>
                             )}
-
                         </ul>
                     </Td>
                     <Td className="text-right">

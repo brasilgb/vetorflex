@@ -21,9 +21,7 @@ import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { useTenant } from '@/hooks/use-tenant';
 import { settings as settingsRoute } from '@/routes/fiscal';
-import {
-    register,
-} from '@/routes/fiscal/settings';
+import { register } from '@/routes/fiscal/settings';
 import type { FiscalChecklistStep, FiscalReadiness, Option } from '@/types';
 
 /** Âncoras do roteiro (checklist) para a categoria ou seção da página que resolve cada etapa. */
@@ -198,7 +196,6 @@ export default function FiscalSettings({
                         </p>
                     )}
                 </section>
-
             </div>
         </>
     );
