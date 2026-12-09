@@ -43,13 +43,6 @@ class FiscalSettingsController extends FiscalController
             'readiness' => array_map(fn (DocumentType $type): array => ['type' => $type->value, 'label' => $type->shortLabel(), 'blockers' => $this->settings->blockers($setting, $type)], DocumentType::cases()),
             'checklist' => $checklist,
             'categories' => $this->settings->categories($setting, $checklist),
-            'responsible' => [
-                'name' => $setting->responsible?->name,
-                'is_me' => $setting->responsible_user_id === $request->user()->id,
-                'email_verified' => $setting->responsible?->email_verified_at !== null,
-                'identity_verified_at' => $setting->identity_verified_at?->toIso8601String(),
-                'my_email_verified' => $request->user()->email_verified_at !== null,
-            ],
             'taxRegimes' => [
                 ['value' => 'simplesNacional', 'label' => 'Simples Nacional'],
                 ['value' => 'simplesNacionalExcessoSublimite', 'label' => 'Simples Nacional — excesso de sublimite'],
@@ -147,22 +140,12 @@ class FiscalSettingsController extends FiscalController
         return back();
     }
 
-    /** O usuário atual passa a ser o responsável pela emissão; sem e-mail confirmado, recebe o link. */
-    public function responsible(Request $request, FiscalReleaseService $release): RedirectResponse
-    {
-        $company = $this->company($request);
-        $release->assignResponsible($company, $this->module->settings($company), $request->user());
-        $this->toast($request->user()->email_verified_at === null ? "Enviamos um link de confirmação para {$request->user()->email}. Ele vale por 60 minutos." : 'Você é o responsável pela emissão fiscal desta empresa.');
-
-        return back();
-    }
-
     /** Link assinado do e-mail de confirmação do responsável. */
     public function verifyResponsible(Request $request, User $user, string $hash, FiscalReleaseService $release): RedirectResponse
     {
         abort_unless($request->user()?->id === $user->id, 403);
         $release->confirmEmail($user, $hash);
-        $this->toast('E-mail confirmado. A plataforma ainda confere a identidade do responsável antes de liberar a produção.');
+        $this->toast('E-mail confirmado.');
 
         return to_route('fiscal.dashboard');
     }

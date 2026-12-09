@@ -120,7 +120,7 @@ class CompanyController extends Controller
         $tab = $request->validate(['tab' => ['nullable', Rule::in(self::TABS)]])['tab'] ?? 'details';
         $modules = PlatformModule::query()->orderBy('sort_order')->get(['id', 'identifier', 'name', 'development_status', 'dependencies', 'optional_integrations', 'monthly_price']);
         $active = $company->moduleAssignments()->whereNull('deactivated_at')->pluck('platform_module_id');
-        $setting = FiscalSetting::query()->with(['company:id,name', 'responsible:id,name,email,email_verified_at'])->where('company_id', $company->id)->first();
+        $setting = FiscalSetting::query()->with('company:id,name')->where('company_id', $company->id)->first();
 
         return Inertia::render('root-admin/company-show', [
             'tab' => $tab,

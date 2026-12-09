@@ -37,7 +37,6 @@ Central de NFS-e, NF-e e NFC-e da empresa, emitidas por um provedor fiscal liber
     - sem definição: pendência obrigatória no Regime Normal e "atenção" nos demais regimes.
     - Só CST e classificação são enviados. Alíquotas e valores não são calculados por aproximação (a Spedy só pede o que o contador indicar). Mudar o tratamento desfaz a confirmação tributária.
 - **Confirmação tributária**: um responsável confirma os dados, preferencialmente o contador. Alterar regime, padrões, IBS/CBS ou município desfaz a confirmação.
-- **Responsável pela emissão**: um usuário da empresa se indica como responsável. Sem e-mail confirmado, recebe um link assinado (60 minutos) para confirmá-lo. Essa confirmação é pedida só aqui; o cadastro na plataforma continua sem verificação obrigatória de e-mail.
 
 ### Roteiro de preparação (`FiscalSettingsService::checklist`)
 
@@ -213,9 +212,8 @@ Tela "Inutilizar numeração" (`/fiscal/disablements`). O histórico fica visív
     - documentos liberados para a empresa (NF-e, NFC-e, NFS-e individualmente; retirar um tipo retira também a produção dele);
     - bloqueio da emissão com motivo (mínimo 10 caracteres); documentos já enviados continuam sendo consultados;
     - diagnóstico: ambiente, emissora, certificado (vencido, vence em até 30 dias — `fiscal.certificate_warning_days`), tributação e IBS/CBS, pendentes, parados há mais de 1 hora, rejeitados, autorizados em produção;
-    - responsável pela emissão e conferência de identidade (documento e vínculo com o CNPJ, feita fora do sistema), possível só com o e-mail do responsável confirmado;
-    - **produção por tipo**, liberada apenas quando cumpre `FiscalReleaseService::requirements`: sem bloqueio, tipo liberado e habilitado, emissora cadastrada, certificado vigente, tributação e IBS/CBS resolvidos, nota do tipo autorizada em homologação, responsável com e-mail confirmado e identidade conferida.
-- Tudo fica na auditoria (`fiscal.production_release_changed`, `fiscal.issuance_blocked`, `fiscal.company_access_changed`, `fiscal.responsible_identity_changed`).
+    - **produção por tipo**, autorizada pelo RootAdmin para os tipos permitidos da empresa. Ao emitir, o VetorFlex valida a configuração, o ambiente, o cadastro da emissora, o certificado e a tributação. A homologação é opcional.
+- Tudo fica na auditoria (`fiscal.production_release_changed`, `fiscal.issuance_blocked`, `fiscal.company_access_changed`).
 
 ## Demonstração
 
@@ -233,7 +231,7 @@ Tela "Inutilizar numeração" (`/fiscal/disablements`). O histórico fica visív
 - Webhook registrado pelo RootAdmin.
 - Empresa autorizada, com certificado A1 real, inscrições e credenciamento na SEFAZ (NF-e e NFC-e, com CSC) e na prefeitura (NFS-e), conforme a cobertura da Spedy.
 - Códigos e alíquotas confirmados pelo contador.
-- Liberação de produção pelo RootAdmin, após a homologação acompanhada.
+- Autorização de produção pelo RootAdmin para os documentos desejados.
 
 Nenhuma emissão real foi feita nesta etapa.
 

@@ -14,12 +14,9 @@ use App\Modules\Fiscal\Models\FiscalDocumentCorrection;
 use App\Modules\Fiscal\Models\FiscalDocumentEvent;
 use App\Modules\Fiscal\Models\FiscalProviderAvailability;
 use App\Modules\Fiscal\Models\FiscalSetting;
-use App\Modules\Fiscal\Notifications\FiscalResponsibleVerification;
 use App\Modules\Fiscal\Services\FiscalSettingsService;
 use App\Modules\Tenancy\Models\Company;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\URL;
 
 beforeEach(function () {
     $this->withoutVite();
@@ -209,45 +206,31 @@ test('the setup checklist explains each pending step and where to solve it', fun
     $this->get('/fiscal/settings')->assertInertia(fn ($page) => $page->where('checklist.2.status', 'done')->where('checklist.6.status', 'skipped'));
 });
 
-test('root admin releases production per type only after homologation and the responsible checks', function () {
-    Notification::fake();
+test('root admin authorizes production before tenant setup, without a test invoice or verified email', function () {
     fiscalReady($company = Company::factory()->create());
     $owner = actingAsFiscalMember($company);
     $owner->forceFill(['email_verified_at' => null])->save();
     $setting = FiscalSetting::query()->sole();
+    $taxConfirmedAt = $setting->tax_settings_confirmed_at;
+    $setting->update(['tax_settings_confirmed_at' => null, 'allowed_types' => ['nfse']]);
     $admin = User::factory()->create(['is_root_admin' => true]);
 
-    // A empresa indica o responsável; sem e-mail confirmado, recebe o link (o cadastro segue sem essa exigência).
-    $this->post('/fiscal/settings/responsible')->assertSessionHasNoErrors();
-    Notification::assertSentTo($owner, FiscalResponsibleVerification::class);
-    readinessDocument('nfse');
-
     $this->actingAs($admin);
-    $this->patch("/rootadmin/fiscal/companies/{$setting->id}/identity", ['verified' => true])->assertSessionHasErrors('identity');
-    $this->patch("/rootadmin/fiscal/companies/{$setting->id}/release", ['released_types' => ['nfse']])->assertSessionHasErrors('released_types');
-
-    // Link assinado: só o próprio usuário, só o e-mail atual.
-    $url = URL::temporarySignedRoute('fiscal.responsible.verify', now()->addHour(), ['user' => $owner->id, 'hash' => sha1($owner->email)]);
-    $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
-    $this->actingAs($owner)->get(route('fiscal.responsible.verify', ['user' => $owner->id, 'hash' => sha1($owner->email)]))->assertForbidden();
-    $this->actingAs($owner)->get($url)->assertRedirect('/fiscal');
-    expect($owner->refresh()->email_verified_at)->not->toBeNull();
-
-    $this->actingAs($admin);
-    $this->patch("/rootadmin/fiscal/companies/{$setting->id}/identity", ['verified' => true])->assertSessionHasNoErrors();
-    $this->patch("/rootadmin/fiscal/companies/{$setting->id}/release", ['released_types' => ['nfse', 'nfe']])->assertSessionHasErrors(['released_types' => 'NF-e: Nenhuma NF-e autorizada em homologação: conclua o roteiro de homologação antes.']);
+    $this->patch("/rootadmin/fiscal/companies/{$setting->id}/release", ['released_types' => ['nfse', 'nfe']])->assertSessionHasErrors('released_types');
     $this->patch("/rootadmin/fiscal/companies/{$setting->id}/release", ['released_types' => ['nfse']])->assertSessionHasNoErrors();
-    expect($setting->refresh())->released_types->toBe(['nfse'])->production_released_at->not->toBeNull()->production_released_by->toBe($admin->name);
 
+    expect($setting->refresh())->released_types->toBe(['nfse'])->production_released_by->toBe($admin->name)
+        ->and($owner->refresh()->email_verified_at)->toBeNull();
     $this->get('/rootadmin/fiscal')->assertOk()->assertInertia(fn ($page) => $page->where('companies.data.0.released_types', ['nfse'])
-        ->where('companies.data.0.responsible.email_verified', true)->where('companies.data.0.homologated_types', ['nfse'])->has('companies.data.0.types', 3));
-
+        ->where('companies.data.0.homologated_types', [])->has('companies.data.0.types', 3));
     // Em produção, só a NFS-e liberada pode ser emitida.
     FiscalProviderAvailability::query()->update(['environment' => 'production']);
     $setting->update(['environment' => 'production']);
     $settings = app(FiscalSettingsService::class);
+    expect($settings->blockers($setting->refresh(), DocumentType::Nfse))->toContain('Confirme os dados tributários (regime e padrões) nas configurações fiscais.');
+    $setting->update(['tax_settings_confirmed_at' => $taxConfirmedAt]);
     expect($settings->blockers($setting->refresh(), DocumentType::Nfse))->toBe([])
-        ->and($settings->blockers($setting, DocumentType::Nfe))->toContain('A emissão de NF-e em produção ainda não foi liberada pela plataforma para esta empresa (exige homologação concluída).');
+        ->and($settings->blockers($setting, DocumentType::Nfe))->toContain('NF-e não está liberada para esta empresa. Contate o suporte para habilitar.');
 
     $this->patch("/rootadmin/fiscal/companies/{$setting->id}/release", ['released_types' => []])->assertSessionHasNoErrors();
     expect($setting->refresh())->released_types->toBe([])->production_released_at->toBeNull();
@@ -275,6 +258,8 @@ test('root admin blocks issuance and limits the document types of a company', fu
     expect($blocked->refresh()->status)->toBe(FiscalStatus::Draft)->and($draft?->status)->toBe(FiscalStatus::Authorized);
 
     $this->actingAs($admin)->patch("/rootadmin/fiscal/companies/{$setting->id}/block", ['blocked' => false])->assertSessionHasNoErrors();
+    expect($settings->blockers($setting->refresh(), DocumentType::Nfse))->toContain('Confirme os dados tributários (regime e padrões) nas configurações fiscais.');
+    $setting->update(['tax_settings_confirmed_at' => $taxConfirmedAt]);
     expect($settings->blockers($setting->refresh(), DocumentType::Nfse))->toBe([])
         ->and($settings->blockers($setting, DocumentType::Nfe))->toBe(['NF-e não está liberada para esta empresa. Contate o suporte para habilitar.']);
 });

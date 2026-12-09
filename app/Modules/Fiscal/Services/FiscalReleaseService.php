@@ -8,37 +8,11 @@ use App\Modules\Fiscal\Enums\DocumentType;
 use App\Modules\Fiscal\Enums\FiscalStatus;
 use App\Modules\Fiscal\Models\FiscalDocument;
 use App\Modules\Fiscal\Models\FiscalSetting;
-use App\Modules\Fiscal\Notifications\FiscalResponsibleVerification;
-use App\Modules\Tenancy\Models\Company;
 use Illuminate\Validation\ValidationException;
 
-/**
- * Liberação comercial da emissão fiscal por empresa (RootAdmin) e responsável pela emissão.
- *
- * - Tipos liberados para a empresa (NF-e, NFC-e, NFS-e) e bloqueio da emissão em caso de inconsistência.
- * - Produção liberada por tipo, somente depois da homologação: documento autorizado em homologação, configuração
- *   completa, certificado vigente e responsável com e-mail confirmado e identidade conferida pela plataforma.
- * - A confirmação de e-mail do responsável é pedida só aqui; o cadastro inicial segue sem essa exigência.
- */
 class FiscalReleaseService
 {
     public function __construct(private FiscalSettingsService $settings, private AuditService $audit) {}
-
-    /** O usuário passa a ser o responsável pela emissão; sem e-mail confirmado, recebe o link de confirmação. */
-    public function assignResponsible(Company $company, FiscalSetting $setting, User $user): FiscalSetting
-    {
-        if ($setting->responsible_user_id !== $user->id) {
-            // Outro responsável: a identidade conferida não vale para ele.
-            $setting->forceFill(['responsible_user_id' => $user->id, 'identity_verified_at' => null, 'identity_verified_by' => null])->save();
-            $this->audit->record('fiscal.responsible_assigned', $company, $user, $setting);
-        }
-
-        if ($user->email_verified_at === null) {
-            $user->notify(new FiscalResponsibleVerification($company));
-        }
-
-        return $setting;
-    }
 
     /** Link assinado do e-mail: confirma somente o e-mail atual do próprio usuário. */
     public function confirmEmail(User $user, string $hash): void
@@ -60,48 +34,11 @@ class FiscalReleaseService
      */
     public function requirements(FiscalSetting $setting, DocumentType $type): array
     {
-        $problems = [];
-        $responsible = $setting->responsible;
-
         if ($setting->isBlocked()) {
-            $problems[] = 'Emissão bloqueada: desbloqueie antes de liberar.';
+            return ['Emissão bloqueada: desbloqueie antes de liberar.'];
         }
 
-        if (! $setting->allowsType($type) || ! $setting->enables($type)) {
-            $problems[] = "{$type->shortLabel()} não está liberada e habilitada para a empresa.";
-        }
-
-        if (! $setting->isRegistered()) {
-            $problems[] = 'Empresa não cadastrada como emissora no provedor.';
-        }
-
-        if (! $setting->hasValidCertificate()) {
-            $problems[] = 'Certificado digital ausente ou vencido.';
-        }
-
-        if ($setting->tax_settings_confirmed_at === null) {
-            $problems[] = 'Dados tributários não confirmados pela empresa.';
-        }
-
-        if ($this->settings->ibsCbsBlockers($setting, $type) !== []) {
-            $problems[] = 'Tratamento do IBS/CBS pendente (definição do contador).';
-        }
-
-        if (! in_array($type->value, $this->settings->homologatedTypes($setting), true)) {
-            $problems[] = "Nenhuma {$type->shortLabel()} autorizada em homologação: conclua o roteiro de homologação antes.";
-        }
-
-        if ($responsible === null) {
-            $problems[] = 'A empresa ainda não indicou o responsável pela emissão.';
-        } elseif ($responsible->email_verified_at === null) {
-            $problems[] = "O responsável ({$responsible->name}) ainda não confirmou o e-mail.";
-        }
-
-        if ($setting->identity_verified_at === null) {
-            $problems[] = 'Identidade do responsável ainda não conferida pela plataforma.';
-        }
-
-        return $problems;
+        return $setting->allowsType($type) ? [] : ["Habilite a {$type->shortLabel()} para esta empresa antes de liberar a produção."];
     }
 
     /**
@@ -127,18 +64,6 @@ class FiscalReleaseService
             ? ['released_types' => [], 'production_released_at' => null, 'production_released_by' => null]
             : ['released_types' => $types, 'production_released_at' => now(), 'production_released_by' => $admin->name])->save();
         $this->audit->record('fiscal.production_release_changed', $setting->company, $admin, $setting, ['from' => $current, 'to' => $types]);
-
-        return $setting;
-    }
-
-    public function verifyIdentity(FiscalSetting $setting, User $admin, bool $verified): FiscalSetting
-    {
-        if ($verified && $setting->responsible?->email_verified_at === null) {
-            throw ValidationException::withMessages(['identity' => 'O responsável precisa estar indicado e com e-mail confirmado antes da conferência de identidade.']);
-        }
-
-        $setting->forceFill($verified ? ['identity_verified_at' => now(), 'identity_verified_by' => $admin->name] : ['identity_verified_at' => null, 'identity_verified_by' => null])->save();
-        $this->audit->record('fiscal.responsible_identity_changed', $setting->company, $admin, $setting, ['verified' => $verified, 'responsible' => $setting->responsible_user_id]);
 
         return $setting;
     }
