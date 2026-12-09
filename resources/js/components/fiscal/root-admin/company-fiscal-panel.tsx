@@ -8,12 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTenant } from '@/hooks/use-tenant';
-import {
-    access,
-    block,
-    identity,
-    release,
-} from '@/routes/root-admin/fiscal/companies';
+import { access, block, release } from '@/routes/root-admin/fiscal/companies';
 
 export type CompanySetting = {
     id: number;
@@ -34,13 +29,6 @@ export type CompanySetting = {
     released_types: string[];
     blocked_at: string | null;
     block_reason: string | null;
-    responsible: {
-        name: string;
-        email: string;
-        email_verified: boolean;
-    } | null;
-    identity_verified_at: string | null;
-    identity_verified_by: string | null;
     documents: number;
     pending: number;
     stale: number;
@@ -63,7 +51,6 @@ export type SheetTab =
     | 'emitter'
     | 'types'
     | 'homologation'
-    | 'responsible'
     | 'block';
 
 export const certificateLabel = (company: CompanySetting) =>
@@ -269,8 +256,8 @@ function HomologationTab({
     return (
         <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
-                A produção só é liberada depois da homologação acompanhada, com
-                o responsável conferido.
+                Autorize os documentos que a empresa poderá emitir em produção
+                assim que concluir a configuração fiscal.
             </p>
             <ul className="divide-y rounded-md border text-sm">
                 {company.types.map((item) => (
@@ -291,7 +278,7 @@ function HomologationTab({
                                     ? `Produção liberada${company.production_released_by ? ` por ${company.production_released_by}` : ''}.`
                                     : item.release_requirements.length > 0
                                       ? item.release_requirements.join(' ')
-                                      : 'Pronta para liberar a produção.'}
+                                      : 'Disponível para autorizar em produção.'}
                             </p>
                         </div>
                         <Button
@@ -312,64 +299,6 @@ function HomologationTab({
                     </li>
                 ))}
             </ul>
-        </div>
-    );
-}
-
-function ResponsibleTab({
-    company,
-    patch,
-}: {
-    company: CompanySetting;
-    patch: ReturnType<typeof usePatch>['patch'];
-}) {
-    const { formatDateTime } = useTenant();
-
-    return (
-        <div className="space-y-4 text-sm">
-            <dl className="grid gap-3 sm:grid-cols-2">
-                <div>
-                    <dt className="text-muted-foreground">
-                        Responsável pela emissão
-                    </dt>
-                    <dd>
-                        {company.responsible
-                            ? `${company.responsible.name} — e-mail ${company.responsible.email_verified ? 'confirmado' : 'não confirmado'}`
-                            : 'Não indicado pela empresa.'}
-                    </dd>
-                </div>
-                <div>
-                    <dt className="text-muted-foreground">Identidade</dt>
-                    <dd>
-                        {company.identity_verified_at
-                            ? `Conferida por ${company.identity_verified_by} em ${formatDateTime(company.identity_verified_at)}`
-                            : 'Ainda não conferida'}
-                    </dd>
-                </div>
-                <div>
-                    <dt className="text-muted-foreground">
-                        Certificado digital
-                    </dt>
-                    <dd>{certificateLabel(company)}</dd>
-                </div>
-            </dl>
-            <Button
-                size="sm"
-                variant="outline"
-                disabled={
-                    !company.identity_verified_at &&
-                    !company.responsible?.email_verified
-                }
-                onClick={() =>
-                    patch(identity.url(company.id), {
-                        verified: !company.identity_verified_at,
-                    })
-                }
-            >
-                {company.identity_verified_at
-                    ? 'Desfazer conferência'
-                    : 'Conferi documento e vínculo com o CNPJ'}
-            </Button>
         </div>
     );
 }
@@ -440,8 +369,7 @@ const SHEET_TABS: { key: SheetTab; label: string }[] = [
     { key: 'status', label: 'Situação' },
     { key: 'emitter', label: 'Emitente' },
     { key: 'types', label: 'Modalidades' },
-    { key: 'homologation', label: 'Homologação' },
-    { key: 'responsible', label: 'Responsável' },
+    { key: 'homologation', label: 'Produção' },
     { key: 'block', label: 'Bloqueio' },
 ];
 
@@ -458,7 +386,6 @@ export function CompanyFiscalPanel({
         emitter: <EmitterTab company={company} />,
         types: <TypesTab company={company} patch={patch} />,
         homologation: <HomologationTab company={company} patch={patch} />,
-        responsible: <ResponsibleTab company={company} patch={patch} />,
         block: <BlockTab company={company} patch={patch} />,
     };
 

@@ -64,6 +64,5 @@ Route::prefix('fiscal')->name('fiscal.')->middleware(['tenant', 'tenant.records'
         Route::post('settings/confirm', [FiscalSettingsController::class, 'confirm'])->name('settings.confirm');
         Route::post('settings/register', [FiscalSettingsController::class, 'register'])->name('settings.register');
         Route::post('settings/certificate', [FiscalSettingsController::class, 'certificate'])->name('settings.certificate');
-        Route::post('settings/responsible', [FiscalSettingsController::class, 'responsible'])->middleware('throttle:6,1')->name('settings.responsible');
     });
 });

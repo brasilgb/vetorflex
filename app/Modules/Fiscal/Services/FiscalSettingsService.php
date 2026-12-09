@@ -183,7 +183,7 @@ class FiscalSettingsService
         }
 
         if ($setting->isProduction() && ! $setting->isReleasedFor($type)) {
-            $problems[] = "A emissão de {$type->shortLabel()} em produção ainda não foi liberada pela plataforma para esta empresa (exige homologação concluída).";
+            $problems[] = "A emissão de {$type->shortLabel()} em produção ainda não foi liberada pela plataforma para esta empresa.";
         }
 
         if (! $setting->isRegistered()) {
@@ -349,9 +349,9 @@ class FiscalSettingsService
         $released = array_map(fn (DocumentType $type): string => $type->shortLabel(), array_filter($types, fn (DocumentType $type): bool => $setting->isReleasedFor($type)));
         $steps[] = $step('homologation', 'Homologação', $types === [] ? 'skipped' : ($pendingTypes === [] ? 'done' : 'attention'), match (true) {
             $types === [] => 'Depende dos documentos habilitados.',
-            $pendingTypes !== [] => 'Emita em homologação e confira o resultado: falta '.implode(', ', $pendingTypes).'. A produção é liberada pela plataforma depois disso.',
-            $released !== [] => 'Homologação concluída. Produção liberada para '.implode(', ', $released).'.',
-            default => 'Homologação concluída. Aguarde a liberação de produção pela plataforma.',
+            $released !== [] => 'Produção liberada pela plataforma para '.implode(', ', $released).'.',
+            $pendingTypes !== [] => 'Emita em homologação e confira o resultado: falta '.implode(', ', $pendingTypes).'. A homologação é opcional.',
+            default => 'Homologação concluída. A produção depende da autorização da plataforma.',
         });
 
         return $steps;

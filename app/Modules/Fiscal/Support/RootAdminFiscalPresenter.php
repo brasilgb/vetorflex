@@ -34,9 +34,6 @@ final class RootAdminFiscalPresenter
             'released_types' => $setting->released_types ?? [],
             'blocked_at' => $setting->issuance_blocked_at?->toIso8601String(),
             'block_reason' => $setting->issuance_block_reason,
-            'responsible' => $setting->responsible === null ? null : ['name' => $setting->responsible->name, 'email' => $setting->responsible->email, 'email_verified' => $setting->responsible->email_verified_at !== null],
-            'identity_verified_at' => $setting->identity_verified_at?->toIso8601String(),
-            'identity_verified_by' => $setting->identity_verified_by,
             'documents' => FiscalDocument::query()->where('company_id', $setting->company_id)->count(),
             ...$release->diagnostics($setting),
         ];

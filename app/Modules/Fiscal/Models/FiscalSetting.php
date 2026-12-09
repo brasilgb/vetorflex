@@ -48,7 +48,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $production_released_at
  * @property string|null $production_released_by
  * @property list<string>|null $allowed_types Tipos liberados pela plataforma para a empresa (nulo: todos os da plataforma).
- * @property list<string>|null $released_types Tipos liberados para produção após a homologação.
+ * @property list<string>|null $released_types Tipos autorizados para produção pelo RootAdmin.
  * @property CarbonImmutable|null $issuance_blocked_at
  * @property string|null $issuance_block_reason
  * @property int|null $responsible_user_id
@@ -148,7 +148,7 @@ class FiscalSetting extends Model
         return $this->allowed_types === null || in_array($type->value, $this->allowed_types, true);
     }
 
-    /** Produção liberada para o tipo, depois da homologação acompanhada. */
+    /** Autorização administrativa para emitir este tipo em produção. */
     public function isReleasedFor(DocumentType $type): bool
     {
         return $this->production_released_at !== null && in_array($type->value, $this->released_types ?? [], true);

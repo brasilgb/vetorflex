@@ -36,12 +36,7 @@ import {
 import { home } from '@/routes/root-admin';
 import { index as companiesIndex } from '@/routes/root-admin/companies';
 import { index } from '@/routes/root-admin/fiscal';
-import {
-    access,
-    block,
-    identity,
-    release,
-} from '@/routes/root-admin/fiscal/companies';
+import { release } from '@/routes/root-admin/fiscal/companies';
 import { test, update, webhook } from '@/routes/root-admin/fiscal/providers';
 import type { Option, Paginated } from '@/types';
 
@@ -81,8 +76,7 @@ const hasIssues = (company: CompanySetting) =>
     company.certificate !== 'valid' ||
     company.stale > 0 ||
     company.pending > 0 ||
-    company.rejected > 0 ||
-    company.identity_verified_at === null;
+    company.rejected > 0;
 
 /* -------------------------------------------------------------------------- */
 /* Abas da central fiscal                                                     */
@@ -197,11 +191,7 @@ function CompaniesTab({
                                 ) : (
                                     <Badge variant="outline">Liberada</Badge>
                                 )}
-                                {company.identity_verified_at === null && (
-                                    <Badge variant="outline">
-                                        Identidade pendente
-                                    </Badge>
-                                )}
+
                             </div>
                         </Td>
                         <Td className="text-right">
@@ -242,17 +232,9 @@ function CompaniesTab({
                                             onOpen(company, 'homologation')
                                         }
                                     >
-                                        Acompanhar homologação
+                                        Gerenciar produção
                                     </DropdownMenuItem>
                                     <DropdownMenuSeparator />
-                                    <DropdownMenuItem
-                                        onSelect={() =>
-                                            onOpen(company, 'responsible')
-                                        }
-                                    >
-                                        Verificar certificado e conferir
-                                        identidade
-                                    </DropdownMenuItem>
                                     <DropdownMenuItem
                                         onSelect={() =>
                                             onOpen(company, 'block')
@@ -283,26 +265,26 @@ function ReleaseTab({
     const { error, patch } = usePatch();
     const rows = companies.flatMap((company) =>
         company.types
-            .filter((item) => item.enabled)
+            .filter((item) => item.allowed || item.released)
             .map((item) => ({ company, item })),
     );
 
     return (
         <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
-                Homologação e liberação de produção por documento. Liberar
-                produção exige homologação concluída e o responsável conferido.
+                Autorize a emissão em produção por tipo de documento. A empresa
+                poderá emitir assim que concluir a configuração fiscal.
             </p>
             <DataTable
                 columns={[
                     { label: 'Empresa' },
                     { label: 'Documento' },
-                    { label: 'Homologação' },
+                    { label: 'Homologação (opcional)' },
                     { label: 'Produção' },
                     { label: 'Ação', srOnly: true, className: 'text-right' },
                 ]}
                 isEmpty={rows.length === 0}
-                empty="Nenhuma empresa habilitou documentos nesta página."
+                empty="Nenhum documento autorizado para as empresas desta página."
             >
                 {rows.map(({ company, item }) => (
                     <tr key={`${company.id}-${item.type}`}>
@@ -321,7 +303,7 @@ function ReleaseTab({
                                 <Badge variant="outline">Autorizada</Badge>
                             ) : (
                                 <span className="text-muted-foreground">
-                                    Pendente
+                                    Sem nota autorizada
                                 </span>
                             )}
                         </Td>
@@ -415,9 +397,7 @@ function DiagnosisTab({
                             {company.rejected > 0 && (
                                 <li>{company.rejected} rejeitado(s)</li>
                             )}
-                            {company.identity_verified_at === null && (
-                                <li>Identidade do responsável não conferida</li>
-                            )}
+
                         </ul>
                     </Td>
                     <Td className="text-right">
@@ -735,7 +715,7 @@ export default function RootAdminFiscal({
                         },
                         {
                             key: 'release',
-                            label: 'Homologação e liberação',
+                            label: 'Liberação de produção',
                             content: (
                                 <ReleaseTab
                                     companies={companies.data}

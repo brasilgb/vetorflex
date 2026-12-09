@@ -59,7 +59,7 @@ class FiscalAdminController extends Controller
             ]),
             'filters' => ['search' => $filters['search'] ?? null, 'status' => $status],
             'types' => array_map(fn (DocumentType $type): array => ['value' => $type->value, 'label' => $type->label()], DocumentType::cases()),
-            'companies' => FiscalSetting::query()->with(['company:id,name', 'responsible:id,name,email,email_verified_at'])
+            'companies' => FiscalSetting::query()->with('company:id,name')
                 ->when($filters['search'] ?? null, fn (Builder $query, string $search) => $query->whereHas('company', fn (Builder $company) => $company->where('name', 'like', "%{$search}%")))
                 ->when($status === 'blocked', fn (Builder $query) => $query->whereNotNull('issuance_blocked_at'))
                 ->when($status === 'unregistered', fn (Builder $query) => $query->where('registration_status', '!=', FiscalSetting::REGISTRATION_REGISTERED))
@@ -169,16 +169,6 @@ class FiscalAdminController extends Controller
         $validated = $request->validate(['blocked' => ['required', 'boolean'], 'reason' => ['nullable', 'required_if:blocked,true', 'string', 'max:255']], ['reason.required_if' => 'Informe o motivo do bloqueio.']);
         $release->block($setting, $request->user(), $validated['blocked'] ? (string) $validated['reason'] : null);
         Inertia::flash('toast', ['type' => 'success', 'message' => $validated['blocked'] ? 'Emissão da empresa bloqueada.' : 'Emissão da empresa desbloqueada.']);
-
-        return back();
-    }
-
-    /** Registra (ou desfaz) a conferência de identidade do responsável pela emissão. */
-    public function identity(Request $request, FiscalSetting $setting, FiscalReleaseService $release): RedirectResponse
-    {
-        $validated = $request->validate(['verified' => ['required', 'boolean']]);
-        $release->verifyIdentity($setting, $request->user(), (bool) $validated['verified']);
-        Inertia::flash('toast', ['type' => 'success', 'message' => $validated['verified'] ? 'Identidade do responsável conferida.' : 'Conferência de identidade desfeita.']);
 
         return back();
     }
