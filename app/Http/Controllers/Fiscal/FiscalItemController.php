@@ -7,18 +7,19 @@ use App\Modules\Fiscal\Enums\FiscalPermission;
 use App\Modules\Fiscal\Services\FiscalModule;
 use App\Modules\Products\Enums\ProductType;
 use App\Modules\Products\Models\Product;
+use App\Modules\Products\Support\BenefitCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Dados fiscais dos itens do catálogo compartilhado (NCM, CEST, origem, CFOP, CST/CSOSN, PIS/COFINS, unidade
+ * Dados fiscais dos itens do catálogo compartilhado (NCM, CEST, origem, CFOP, CST/CSOSN, cBenef, PIS/COFINS, unidade
  * tributável, item da lista de serviços e CST/classificação do IBS/CBS). Só o formato é validado: nenhum código é sugerido ou completado.
  */
 class FiscalItemController extends FiscalController
 {
-    private const FIELDS = ['ncm', 'cest', 'merchandise_origin', 'cfop', 'icms_situation', 'pis_situation', 'cofins_situation', 'service_code', 'service_city_code', 'tax_unit', 'ibs_cbs_cst', 'ibs_cbs_classification'];
+    private const FIELDS = ['ncm', 'cest', 'merchandise_origin', 'cfop', 'icms_situation', 'c_benef', 'pis_situation', 'cofins_situation', 'service_code', 'service_city_code', 'tax_unit', 'ibs_cbs_cst', 'ibs_cbs_classification'];
 
     public function index(Request $request, FiscalModule $module): Response
     {
@@ -48,6 +49,7 @@ class FiscalItemController extends FiscalController
             'merchandise_origin' => ['nullable', 'integer', 'between:0,8'],
             'cfop' => ['nullable', 'regex:/^[5-7]\d{3}$/'],
             'icms_situation' => ['nullable', 'regex:/^(\d{2}|\d{3})$/'],
+            'c_benef' => ['nullable', 'string', BenefitCode::RULE],
             'pis_situation' => ['nullable', 'digits:2'],
             'cofins_situation' => ['nullable', 'digits:2'],
             'service_code' => ['nullable', 'regex:/^\d{1,2}\.?\d{2}$/'],
@@ -55,7 +57,7 @@ class FiscalItemController extends FiscalController
             'tax_unit' => ['nullable', 'string', 'max:6'],
             'ibs_cbs_cst' => ['nullable', 'digits:3'],
             'ibs_cbs_classification' => ['nullable', 'digits:6'],
-        ], ['ibs_cbs_cst.digits' => 'O CST do IBS/CBS tem 3 dígitos.', 'ibs_cbs_classification.digits' => 'A classificação tributária (cClassTrib) tem 6 dígitos.', 'ncm.digits' => 'O NCM tem 8 dígitos.', 'cest.digits' => 'O CEST tem 7 dígitos.', 'cfop.regex' => 'CFOP de saída: 4 dígitos iniciados por 5, 6 ou 7.', 'service_code.regex' => 'Item da lista de serviços (LC 116) no formato 01.07.']);
+        ], ['c_benef.regex' => BenefitCode::MESSAGE, 'ibs_cbs_cst.digits' => 'O CST do IBS/CBS tem 3 dígitos.', 'ibs_cbs_classification.digits' => 'A classificação tributária (cClassTrib) tem 6 dígitos.', 'ncm.digits' => 'O NCM tem 8 dígitos.', 'cest.digits' => 'O CEST tem 7 dígitos.', 'cfop.regex' => 'CFOP de saída: 4 dígitos iniciados por 5, 6 ou 7.', 'service_code.regex' => 'Item da lista de serviços (LC 116) no formato 01.07.']);
         $values = collect(self::FIELDS)->mapWithKeys(fn (string $field): array => [$field => isset($validated[$field]) && $validated[$field] !== '' ? (string) $validated[$field] : null])->all();
         $product->forceFill($values)->save();
         $audit->record('fiscal.item_fiscal_data_updated', $this->company($request), $request->user(), $product, ['fields' => array_keys($product->getChanges())]);

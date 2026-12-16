@@ -1,5 +1,6 @@
 import { Head, useForm } from '@inertiajs/react';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
+import ApplyBenefitDialog from '@/components/fiscal/apply-benefit-dialog';
 import { fiscalBreadcrumb } from '@/components/fiscal/fiscal-nav';
 import { FiscalEnvironmentBadge } from '@/components/fiscal/fiscal-status';
 import FormField from '@/components/form-field';
@@ -8,6 +9,7 @@ import NativeSelect from '@/components/native-select';
 import NativeTextarea from '@/components/native-textarea';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { BENEFIT_LABEL, normalizeBenefit } from '@/lib/benefit';
 import { formatMoney, parseDecimal } from '@/lib/decimal';
 import { yesNoValue } from '@/lib/icms';
 import { uuid } from '@/lib/uuid';
@@ -15,6 +17,7 @@ import { index, store, update } from '@/routes/fiscal/documents';
 import type {
     FiscalDocumentDetail,
     FiscalItem,
+    FiscalItemIssue,
     FiscalReceiver,
     FiscalTaxData,
     Option,
@@ -72,6 +75,11 @@ const ITEM_FISCAL_FIELDS: [keyof FiscalItem, string, string][] = [
     ['cfop', 'CFOP', 'Saída: 5xxx (interestadual ajustado na emissão)'],
     ['origin', 'Origem', '0 a 8'],
     ['icms_situation', 'CST/CSOSN do ICMS', 'Ex.: 102 (Simples) ou 41'],
+    [
+        'c_benef',
+        BENEFIT_LABEL,
+        'Da UF do emitente, conforme a base legal. Confirme com o contador.',
+    ],
     ['pis_situation', 'CST do PIS', '2 dígitos'],
     ['cofins_situation', 'CST do COFINS', '2 dígitos'],
     ['gtin', 'GTIN/EAN', 'Se houver'],
@@ -92,6 +100,8 @@ export default function FiscalDocumentForm({
     parties,
     taxpayerIndicators,
     environment,
+    defaultIcmsSituation,
+    itemIssues = [],
 }: {
     document: FiscalDocumentDetail | null;
     prefill: Prefill | null;
@@ -101,6 +111,8 @@ export default function FiscalDocumentForm({
     taxpayerIndicators: Option[];
     hasProducts: boolean;
     environment: string;
+    defaultIcmsSituation: string | null;
+    itemIssues?: FiscalItemIssue[];
 }) {
     const source = document ?? prefill;
     const idempotencyKey = useMemo(() => uuid(), []);
@@ -122,6 +134,32 @@ export default function FiscalDocumentForm({
     const receiver = form.data.receiver;
     const address = receiver.address ?? {};
 
+    // A ficha do documento leva direto ao campo pendente (#item-0-c_benef).
+    useEffect(() => {
+        const field = window.document.getElementById(
+            window.location.hash.slice(1),
+        );
+
+        field?.scrollIntoView({ block: 'center' });
+        field?.focus();
+    }, []);
+
+    /** Pendência da última validação, enquanto o item não for alterado. */
+    const issueFor = (position: number, field: keyof FiscalItem) => {
+        const saved = document?.items[position];
+        const current = form.data.items[position];
+        const isUnchanged =
+            saved !== undefined &&
+            saved.description === current.description &&
+            (saved.icms_situation ?? '') === (current.icms_situation ?? '') &&
+            (saved.c_benef ?? '') === (current.c_benef ?? '');
+
+        return isUnchanged
+            ? itemIssues.find(
+                  (issue) => issue.item === position && issue.field === field,
+              )?.message
+            : undefined;
+    };
     const setItem = (
         position: number,
         field: keyof FiscalItem,
@@ -507,19 +545,41 @@ export default function FiscalDocumentForm({
                         <h3 className="font-medium">
                             {isService ? 'Serviços' : 'Mercadorias'}
                         </h3>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() =>
-                                form.setData('items', [
-                                    ...form.data.items,
-                                    { ...EMPTY_ITEM },
-                                ])
-                            }
-                        >
-                            Adicionar item
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                            {!isService && (
+                                <ApplyBenefitDialog
+                                    items={form.data.items}
+                                    defaultIcmsSituation={defaultIcmsSituation}
+                                    onApply={(positions, code) =>
+                                        form.setData(
+                                            'items',
+                                            form.data.items.map(
+                                                (item, position) =>
+                                                    positions.includes(position)
+                                                        ? {
+                                                              ...item,
+                                                              c_benef: code,
+                                                          }
+                                                        : item,
+                                            ),
+                                        )
+                                    }
+                                />
+                            )}
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() =>
+                                    form.setData('items', [
+                                        ...form.data.items,
+                                        { ...EMPTY_ITEM },
+                                    ])
+                                }
+                            >
+                                Adicionar item
+                            </Button>
+                        </div>
                     </div>
                     {errors.items && (
                         <p className="text-sm text-destructive">
@@ -529,7 +589,7 @@ export default function FiscalDocumentForm({
                     {form.data.items.map((item, position) => (
                         <fieldset
                             key={position}
-                            className="space-y-3 rounded-lg border p-4"
+                            className={`space-y-3 rounded-lg border p-4 ${issueFor(position, 'c_benef') ? 'border-amber-500' : ''}`}
                         >
                             <legend className="px-1 text-sm font-medium">
                                 Item {position + 1}
@@ -638,11 +698,35 @@ export default function FiscalDocumentForm({
                                                 error={
                                                     errors[
                                                         `items.${position}.${field}`
-                                                    ]
+                                                    ] ??
+                                                    issueFor(position, field)
                                                 }
                                             >
                                                 <Input
                                                     id={`item-${position}-${field}`}
+                                                    aria-invalid={
+                                                        issueFor(
+                                                            position,
+                                                            field,
+                                                        ) !== undefined ||
+                                                        undefined
+                                                    }
+                                                    {...(field === 'c_benef'
+                                                        ? {
+                                                              maxLength: 10,
+                                                              className:
+                                                                  'scroll-mt-40',
+                                                              onBlur: () =>
+                                                                  item.c_benef &&
+                                                                  setItem(
+                                                                      position,
+                                                                      field,
+                                                                      normalizeBenefit(
+                                                                          item.c_benef,
+                                                                      ),
+                                                                  ),
+                                                          }
+                                                        : {})}
                                                     value={String(
                                                         item[field] ?? '',
                                                     )}

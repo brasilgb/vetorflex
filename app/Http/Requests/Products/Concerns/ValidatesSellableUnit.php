@@ -5,6 +5,7 @@ namespace App\Http\Requests\Products\Concerns;
 use App\Modules\Products\Enums\BarcodeType;
 use App\Modules\Products\Enums\ProductPermission;
 use App\Modules\Products\Models\ProductVariant;
+use App\Modules\Products\Support\BenefitCode;
 use App\Modules\Products\Support\Gtin;
 use App\Modules\Tenancy\Models\Company;
 use App\Modules\Tenancy\Services\TenantContext;
@@ -99,6 +100,7 @@ trait ValidatesSellableUnit
             'min' => 'O valor não pode ser negativo.',
             'max' => 'O valor excede o limite permitido.',
             'digits' => 'Informe exatamente :digits dígitos.',
+            'c_benef.regex' => BenefitCode::MESSAGE,
             'promotional_price.lte' => 'O preço promocional não pode ser maior que o preço de venda.',
         ];
     }

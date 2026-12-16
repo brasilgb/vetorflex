@@ -10,6 +10,7 @@ use App\Modules\Products\Models\ProductBrand;
 use App\Modules\Products\Models\ProductCategory;
 use App\Modules\Products\Models\ProductVariant;
 use App\Modules\Products\Models\UnitOfMeasure;
+use App\Modules\Products\Support\BenefitCode;
 use App\Modules\Products\Support\Gtin;
 use App\Modules\Products\Support\ProductCsv;
 use App\Modules\Tenancy\Models\Company;
@@ -31,7 +32,7 @@ class ProductImportEvaluator
     private const TEXT_COLUMNS = [
         'nome' => 'name', 'sku' => 'sku', 'codigo_interno' => 'internal_code', 'codigo_barras' => 'barcode',
         'referencia_fabricante' => 'manufacturer_reference', 'descricao_curta' => 'short_description', 'descricao' => 'description',
-        'ncm' => 'ncm', 'cest' => 'cest', 'origem' => 'merchandise_origin', 'observacoes' => 'notes',
+        'ncm' => 'ncm', 'cest' => 'cest', 'origem' => 'merchandise_origin', 'cbenef' => 'c_benef', 'observacoes' => 'notes',
     ];
 
     private const DECIMAL_COLUMNS = [
@@ -255,6 +256,7 @@ class ProductImportEvaluator
             'ncm' => ['nullable', 'digits:8'],
             'cest' => ['nullable', 'digits:7'],
             'merchandise_origin' => ['nullable', 'in:0,1,2,3,4,5,6,7,8'],
+            'c_benef' => ['nullable', BenefitCode::RULE],
             'notes' => ['nullable', 'string', 'max:5000'],
         ], [
             'required' => 'Informe :attribute.',
@@ -264,6 +266,7 @@ class ProductImportEvaluator
             'gt' => 'O campo :attribute deve ser maior que zero.',
             'digits' => 'O campo :attribute deve ter :digits dígitos.',
             'in' => 'O campo :attribute tem um valor desconhecido.',
+            'c_benef.regex' => BenefitCode::MESSAGE,
             'boolean' => 'O campo :attribute deve ser "sim" ou "nao".',
         ], [...array_flip(self::TEXT_COLUMNS), ...array_flip(self::DECIMAL_COLUMNS), 'barcode_type' => 'tipo_codigo', 'tracks_inventory' => 'controla_estoque']);
 

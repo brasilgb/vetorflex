@@ -24,7 +24,7 @@ class ProductPresenter
     public function product(Product $product): array
     {
         return [
-            ...$product->only(['id', 'name', 'short_description', 'description', 'internal_code', 'product_category_id', 'product_brand_id', 'unit_of_measure_id', 'manufacturer_reference', 'tracks_inventory', 'ncm', 'cest', 'merchandise_origin', 'notes', 'is_active']),
+            ...$product->only(['id', 'name', 'short_description', 'description', 'internal_code', 'product_category_id', 'product_brand_id', 'unit_of_measure_id', 'manufacturer_reference', 'tracks_inventory', 'ncm', 'cest', 'merchandise_origin', 'c_benef', 'notes', 'is_active']),
             'type' => $product->type->value,
             'type_label' => $product->type->label(),
             'category' => $product->category?->name,

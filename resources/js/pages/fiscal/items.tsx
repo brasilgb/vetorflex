@@ -19,6 +19,7 @@ type Item = {
     merchandise_origin: string | null;
     cfop: string | null;
     icms_situation: string | null;
+    c_benef: string | null;
     pis_situation: string | null;
     cofins_situation: string | null;
     service_code: string | null;
@@ -39,6 +40,7 @@ const GOODS: [Field, string][] = [
     ['merchandise_origin', 'Origem'],
     ['cfop', 'CFOP'],
     ['icms_situation', 'CST/CSOSN'],
+    ['c_benef', 'cBenef'],
     ['pis_situation', 'PIS'],
     ['cofins_situation', 'COFINS'],
     ['tax_unit', 'Un. tributável'],

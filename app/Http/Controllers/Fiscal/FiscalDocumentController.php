@@ -22,6 +22,7 @@ use App\Modules\Fiscal\Services\FiscalQueries;
 use App\Modules\Fiscal\Support\FiscalPresenter;
 use App\Modules\Parties\Enums\IcmsTaxpayerIndicator;
 use App\Modules\Parties\Models\Party;
+use App\Modules\Products\Support\BenefitCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -126,6 +127,7 @@ class FiscalDocumentController extends FiscalController
         return Inertia::render('fiscal/documents/form', [
             'document' => $this->presenter->detail($document),
             'prefill' => null,
+            'itemIssues' => $this->documents->preview($document)['item_issues'],
             ...$this->formOptions($request, $module),
         ]);
     }
@@ -273,6 +275,7 @@ class FiscalDocumentController extends FiscalController
                 ->map(fn (Party $party): array => ['id' => $party->id, 'name' => $party->name, 'document' => $party->document, 'state_registration' => $party->state_registration, 'icms_taxpayer_indicator' => $party->icms_taxpayer_indicator?->value, 'final_consumer' => $party->final_consumer])->values()->all(),
             'hasProducts' => $module->isEnabled($company, 'products'),
             'environment' => $module->settings($company)->environment,
+            'defaultIcmsSituation' => $module->settings($company)->product_defaults['icms_situation'] ?? null,
         ];
     }
 
@@ -314,6 +317,7 @@ class FiscalDocumentController extends FiscalController
             'items.*.cfop' => ['nullable', 'regex:/^[5-7]\d{3}$/'],
             'items.*.origin' => ['nullable', 'integer', 'between:0,8'],
             'items.*.icms_situation' => ['nullable', 'regex:/^(\d{2}|\d{3})$/'],
+            'items.*.c_benef' => ['nullable', 'string', BenefitCode::RULE],
             'items.*.pis_situation' => ['nullable', 'digits:2'],
             'items.*.cofins_situation' => ['nullable', 'digits:2'],
             'items.*.service_code' => ['nullable', 'regex:/^\d{1,2}\.?\d{2}$/'],
@@ -346,6 +350,7 @@ class FiscalDocumentController extends FiscalController
             'items.*.ibs_cbs_classification.digits' => 'A classificação tributária do IBS/CBS (cClassTrib) tem 6 dígitos.',
             'items.*.cest.digits' => 'O CEST tem 7 dígitos.',
             'items.*.cfop.regex' => 'CFOP de saída: 4 dígitos iniciados por 5, 6 ou 7.',
+            'items.*.c_benef.regex' => BenefitCode::MESSAGE,
             'items.*.gtin.regex' => 'GTIN com 8, 12, 13 ou 14 dígitos.',
             'items.*.service_code.regex' => 'Item da lista de serviços (LC 116) no formato 01.07.',
         ];

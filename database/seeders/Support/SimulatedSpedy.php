@@ -27,6 +27,9 @@ class SimulatedSpedy
     /** Resultado da próxima emissão: `authorized`, `rejected`, `enqueued`, `timeout`, `server_error` ou `bad_request`. */
     public string $nextOutcome = 'authorized';
 
+    /** Exige cBenef nos itens com CST de benefício, como a SEFAZ de SP: sem ele, rejeição 930. */
+    public bool $requiresBenefitCode = false;
+
     /** Resultado do próximo cancelamento: `canceled`, `refused` ou `timeout`. */
     public string $nextCancel = 'canceled';
 
@@ -290,6 +293,9 @@ class SimulatedSpedy
             if ($indicator === 'nonTaxPayer' && ($data['isFinalCustomer'] ?? false) !== true) {
                 $outcome = 'rejected';
                 $code = '696';
+            } elseif ($this->requiresBenefitCode && collect((array) ($data['items'] ?? []))->contains(fn (array $item): bool => in_array($item['taxes']['icms']['cst'] ?? null, [20, 30, 40, 41, 50, 51, 53, 70, 90], true) && blank($item['taxBenefitCode'] ?? null))) {
+                $outcome = 'rejected';
+                $code = '930';
             }
         }
 
@@ -325,9 +331,11 @@ class SimulatedSpedy
         }
 
         if ($invoice['status'] === 'rejected') {
-            $invoice['processingDetail'] = ($invoice['rejectionCode'] ?? null) === '696'
-                ? ['status' => 'success', 'code' => '696', 'message' => 'Rejeição: Operação com não contribuinte deve indicar operação com consumidor final (simulado).']
-                : ['status' => 'failed', 'code' => '539', 'message' => 'Duplicidade de NF-e com diferença na chave de acesso (simulado).'];
+            $invoice['processingDetail'] = match ($invoice['rejectionCode'] ?? null) {
+                '696' => ['status' => 'success', 'code' => '696', 'message' => 'Rejeição: Operação com não contribuinte deve indicar operação com consumidor final (simulado).'],
+                '930' => ['status' => 'success', 'code' => '930', 'message' => 'Rejeição: CST com benefício fiscal e não informado o código de benefício fiscal (simulado).'],
+                default => ['status' => 'failed', 'code' => '539', 'message' => 'Duplicidade de NF-e com diferença na chave de acesso (simulado).'],
+            };
         }
 
         return $invoice;

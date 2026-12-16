@@ -21,6 +21,7 @@ use App\Modules\Fiscal\Providers\FiscalProviderException;
 use App\Modules\Fiscal\Providers\FiscalProviderRegistry;
 use App\Modules\Fiscal\Providers\FiscalValidationException;
 use App\Modules\Parties\Models\Party;
+use App\Modules\Products\Support\BenefitCode;
 use App\Modules\Tenancy\Models\Company;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -41,7 +42,7 @@ use Illuminate\Validation\ValidationException;
  */
 class FiscalDocumentService
 {
-    private const ITEM_FIELDS = ['product_variant_id', 'code', 'description', 'quantity', 'unit', 'unit_price', 'discount', 'gtin', 'is_service', 'ncm', 'cest', 'cfop', 'origin', 'icms_situation', 'pis_situation', 'cofins_situation', 'service_code', 'tax_unit', 'ibs_cbs_cst', 'ibs_cbs_classification'];
+    private const ITEM_FIELDS = ['product_variant_id', 'code', 'description', 'quantity', 'unit', 'unit_price', 'discount', 'gtin', 'is_service', 'ncm', 'cest', 'cfop', 'origin', 'icms_situation', 'c_benef', 'pis_situation', 'cofins_situation', 'service_code', 'tax_unit', 'ibs_cbs_cst', 'ibs_cbs_classification'];
 
     public function __construct(
         private FiscalModule $module,
@@ -51,6 +52,7 @@ class FiscalDocumentService
         private SequenceService $sequences,
         private AuditService $audit,
         private GoodsOperationRules $goodsRules,
+        private FiscalBenefitValidator $benefits,
     ) {}
 
     /**
@@ -154,7 +156,9 @@ class FiscalDocumentService
     /**
      * Pré-visualização: pendências de configuração e dados que o provedor recusaria, sem transmitir nada.
      *
-     * @return array{blockers: list<string>, problems: list<string>, warnings: list<string>, ready: bool}
+     * `item_issues` repete as pendências que pertencem a um campo de um item, para a tela levar até ele.
+     *
+     * @return array{blockers: list<string>, problems: list<string>, warnings: list<string>, item_issues: list<array{item: int, field: string, message: string}>, ready: bool}
      */
     public function preview(FiscalDocument $document): array
     {
@@ -170,7 +174,15 @@ class FiscalDocumentService
             $problems = array_values(collect($exception->errors())->flatten()->all());
         }
 
-        return ['blockers' => $blockers, 'problems' => $problems, 'warnings' => $this->goodsRules->check($document, $setting)['warnings'], 'ready' => $blockers === [] && $problems === []];
+        $benefits = $this->benefits->check($document, $setting);
+
+        return [
+            'blockers' => $blockers,
+            'problems' => $problems,
+            'warnings' => [...$this->goodsRules->check($document, $setting)['warnings'], ...$benefits['warnings']],
+            'item_issues' => $benefits['issues'],
+            'ready' => $blockers === [] && $problems === [],
+        ];
     }
 
     /** Solicita a emissão: valida, coloca na fila e transmite em segundo plano. */
@@ -592,6 +604,7 @@ class FiscalDocumentService
         $item['unit_price'] = CommercialMath::money((string) (($item['unit_price'] ?? null) ?: '0'));
         $item['discount'] = CommercialMath::money((string) (($item['discount'] ?? null) ?: '0'));
         $item['is_service'] = (bool) ($item['is_service'] ?? false);
+        $item['c_benef'] = $item['is_service'] ? null : BenefitCode::normalize($item['c_benef'] ?? null);
 
         foreach (['ncm', 'cest', 'cfop', 'gtin', 'ibs_cbs_cst', 'ibs_cbs_classification'] as $digits) {
             $item[$digits] = filled($item[$digits] ?? null) ? preg_replace('/\D+/', '', (string) $item[$digits]) : null;
@@ -647,7 +660,7 @@ class FiscalDocumentService
      */
     private function payload(FiscalDocument $document, FiscalSetting $setting): array
     {
-        $problems = $this->goodsRules->check($document, $setting)['problems'];
+        $problems = [...$this->goodsRules->check($document, $setting)['problems'], ...array_column($this->benefits->check($document, $setting)['issues'], 'message')];
 
         try {
             $payload = $this->providerFor($document)->payload($document, $setting);
@@ -682,6 +695,7 @@ class FiscalDocumentService
             'receiver_state' => $document->receiver['address']['state'] ?? null,
             'operation_nature' => GoodsOperationRules::nature($document),
             'cfops' => array_values(array_unique(array_filter(array_column($document->items, 'cfop')))),
+            'benefit_codes' => array_values(array_unique(array_column($document->items, 'c_benef'))),
         ];
     }
 
@@ -692,11 +706,12 @@ class FiscalDocumentService
         $classification = $this->classification($document);
 
         return "Transmissão {$attempt}".($classification === null ? '.' : sprintf(
-            ': indicador de contribuinte %s, inscrição estadual %s, consumidor final %s, CFOP %s.',
+            ': indicador de contribuinte %s, inscrição estadual %s, consumidor final %s, CFOP %s, cBenef %s.',
             $classification['icms_taxpayer_indicator'],
             $classification['has_state_registration'] ? 'informada' : 'não informada',
             $classification['final_consumer'] ? 'sim' : 'não',
             implode(', ', $classification['cfops']) ?: 'padrão da empresa',
+            implode(', ', $classification['benefit_codes']) ?: 'não informado',
         ));
     }
 

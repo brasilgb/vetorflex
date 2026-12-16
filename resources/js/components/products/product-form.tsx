@@ -14,6 +14,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTenant } from '@/hooks/use-tenant';
+import { BENEFIT_LABEL, normalizeBenefit } from '@/lib/benefit';
 import { parseDecimal } from '@/lib/decimal';
 import { index, show, store, update } from '@/routes/products';
 import type { Product, ProductFormOptions, ProductVariant } from '@/types';
@@ -54,6 +55,7 @@ export default function ProductForm({
         ncm: product?.ncm ?? '',
         cest: product?.cest ?? '',
         merchandise_origin: product?.merchandise_origin ?? '',
+        c_benef: product?.c_benef ?? '',
         notes: product?.notes ?? '',
         initial_stock: '',
         ...sellableUnitData(variant),
@@ -368,6 +370,27 @@ export default function ProductForm({
                                 </option>
                             ))}
                         </NativeSelect>
+                    </FormField>
+                    <FormField
+                        id="c_benef"
+                        label={BENEFIT_LABEL}
+                        hint="Depende da UF, do CST e da base legal: confirme com o contador. É a sugestão ao incluir o produto na nota, onde pode ser alterado."
+                        error={errors.c_benef}
+                    >
+                        <Input
+                            id="c_benef"
+                            maxLength={10}
+                            value={data.c_benef}
+                            onChange={(event) =>
+                                setData('c_benef', event.target.value)
+                            }
+                            onBlur={() =>
+                                setData(
+                                    'c_benef',
+                                    normalizeBenefit(data.c_benef),
+                                )
+                            }
+                        />
                     </FormField>
                     <FormField
                         id="notes"

@@ -171,6 +171,12 @@ class FiscalSetting extends Model
         return $this->tax_regime === 'regimeNormal';
     }
 
+    /** Simples Nacional e MEI informam CSOSN; os demais regimes, CST. */
+    public function usesCsosn(): bool
+    {
+        return in_array($this->tax_regime, ['simplesNacional', 'simplesNacionalExcessoSublimite', 'simplesNacionalMEI'], true);
+    }
+
     public function seriesFor(DocumentType $type): string
     {
         return (string) ($this->series[$type->value] ?? '1');

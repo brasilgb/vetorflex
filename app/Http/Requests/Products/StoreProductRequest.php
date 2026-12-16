@@ -7,6 +7,7 @@ use App\Modules\Products\Enums\ProductPermission;
 use App\Modules\Products\Enums\ProductType;
 use App\Modules\Products\Models\Product;
 use App\Modules\Products\Models\ProductVariant;
+use App\Modules\Products\Support\BenefitCode;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Query\Builder;
@@ -75,6 +76,7 @@ class StoreProductRequest extends FormRequest
             'ncm' => ['nullable', 'digits:8'],
             'cest' => ['nullable', 'digits:7'],
             'merchandise_origin' => ['nullable', 'in:0,1,2,3,4,5,6,7,8'],
+            'c_benef' => ['nullable', 'string', BenefitCode::RULE],
             'notes' => ['nullable', 'string', 'max:5000'],
         ];
     }

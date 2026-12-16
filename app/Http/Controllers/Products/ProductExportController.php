@@ -95,6 +95,7 @@ class ProductExportController extends Controller
             'ncm' => $product->ncm,
             'cest' => $product->cest,
             'origem' => $product->merchandise_origin,
+            'cbenef' => $product->c_benef,
             'observacoes' => $product->notes,
             'situacao' => $product->is_active && $variant->is_active ? 'ativo' : 'inativo',
         ];

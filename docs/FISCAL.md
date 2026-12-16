@@ -66,6 +66,17 @@ Nenhum código fiscal é preenchido por aproximação.
     - CST de ICMS com destaque (00, 10, 20…) não é suportado no Regime Normal; apenas 40, 41, 50 e 60;
     - PIS e COFINS com alíquota (CST 01–03) não são suportados.
 
+### Código de benefício fiscal (cBenef)
+
+- **Onde fica**: `products.c_benef` (sugestão do cadastro, `VARCHAR(10)`, nulo por padrão) e `items[].c_benef` no JSON de cada documento, que é o que vale na emissão. O formato é o de `BenefitCode`: 8 ou 10 letras e números, ou `SEM CBENEF`; sempre texto.
+- **Envio**: `items[].taxBenefitCode` da Spedy ("Código de Benefício Fiscal [cBenef]"), na NF-e e na NFC-e. Vazio, é omitido. A NFS-e nunca o leva.
+- **Conferência** (`FiscalBenefitValidator`, independente do provedor), pela UF do **emitente** e pela data da emissão:
+    - bloqueia: código ausente em CST que o exige, código de outra UF, vencido, incompatível com o CST ou que não se aplica ao Simples Nacional;
+    - só alerta: código da UF que não consta na versão da tabela, UF sem tabela no sistema, CSOSN 103, 300 e 400 sem código (a tabela oficial é por CST) e observações oficiais do código;
+    - nunca sugere código, nem pelo CFOP ou CST. Rascunho incompleto pode ser salvo.
+- **Tabelas**: `resources/fiscal/benefits/{UF}/{versão}.json`, transcritas da publicação oficial, com fonte e SHA-256. Vale a mais recente cujo `available_from` já chegou. Para atualizar ou incluir uma UF, acrescente um arquivo; não edite versões antigas.
+- **SP**: versão 20260626 (Portaria SRE 70/2025: NF-e e NFC-e desde 06/04/2026). CST 00, 02, 10, 15, 60 e 61 não usam o campo, e `SEM CBENEF` foi desativado em 01/07/2026.
+
 ## Ciclo do documento
 
 1. **Rascunho**: avulso ou a partir de uma origem. Salvar nunca transmite. A criação é idempotente (`idempotency_key`).

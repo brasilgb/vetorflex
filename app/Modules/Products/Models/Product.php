@@ -3,10 +3,12 @@
 namespace App\Modules\Products\Models;
 
 use App\Modules\Products\Enums\ProductType;
+use App\Modules\Products\Support\BenefitCode;
 use App\Modules\Tenancy\Models\Company;
 use Database\Factories\Modules\Products\Models\ProductFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,6 +32,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $ncm
  * @property string|null $cest
  * @property string|null $merchandise_origin
+ * @property string|null $c_benef Código de benefício fiscal sugerido ao incluir o produto na nota.
  * @property string|null $notes
  * @property bool $is_active
  * @property-read UnitOfMeasure $unit
@@ -41,13 +44,19 @@ class Product extends Model
     /** @use HasFactory<ProductFactory> */
     use HasFactory;
 
-    protected $fillable = ['company_id', 'type', 'name', 'short_description', 'description', 'internal_code', 'product_category_id', 'product_brand_id', 'unit_of_measure_id', 'manufacturer_reference', 'tracks_inventory', 'ncm', 'cest', 'merchandise_origin', 'notes', 'is_active', 'created_by'];
+    protected $fillable = ['company_id', 'type', 'name', 'short_description', 'description', 'internal_code', 'product_category_id', 'product_brand_id', 'unit_of_measure_id', 'manufacturer_reference', 'tracks_inventory', 'ncm', 'cest', 'merchandise_origin', 'c_benef', 'notes', 'is_active', 'created_by'];
 
     protected $attributes = ['tracks_inventory' => true, 'is_active' => true];
 
     protected function casts(): array
     {
         return ['type' => ProductType::class, 'tracks_inventory' => 'boolean', 'is_active' => 'boolean'];
+    }
+
+    /** @return Attribute<string|null, string|null> */
+    protected function cBenef(): Attribute
+    {
+        return Attribute::set(fn (mixed $value): ?string => BenefitCode::normalize($value));
     }
 
     /** @return BelongsTo<Company, $this> */

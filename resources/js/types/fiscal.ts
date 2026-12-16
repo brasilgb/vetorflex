@@ -62,12 +62,20 @@ export type FiscalItem = {
     cfop?: string | null;
     origin?: string | number | null;
     icms_situation?: string | null;
+    c_benef?: string | null;
     pis_situation?: string | null;
     cofins_situation?: string | null;
     service_code?: string | null;
     tax_unit?: string | null;
     ibs_cbs_cst?: string | null;
     ibs_cbs_classification?: string | null;
+};
+
+/** Pendência que pertence a um campo de um item (posição a partir de 0). */
+export type FiscalItemIssue = {
+    item: number;
+    field: string;
+    message: string;
 };
 
 export type FiscalTaxData = {

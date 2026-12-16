@@ -11,6 +11,7 @@ import Tabs from '@/components/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useTenant } from '@/hooks/use-tenant';
+import { BENEFIT_LABEL } from '@/lib/benefit';
 import { formatDecimal, formatMoney, formatPercentage } from '@/lib/decimal';
 import { deactivate, edit, index, reactivate } from '@/routes/products';
 import type {
@@ -326,6 +327,7 @@ export default function ShowProduct({
                                           'Origem da mercadoria',
                                           product.merchandise_origin,
                                       ],
+                                      [BENEFIT_LABEL, product.c_benef],
                                   ]}
                               />
                               <p className="text-xs text-muted-foreground">

@@ -23,6 +23,7 @@ export type Product = {
     ncm: string | null;
     cest: string | null;
     merchandise_origin: string | null;
+    c_benef: string | null;
     notes: string | null;
     is_active: boolean;
     type: 'simple' | 'variable' | 'service';

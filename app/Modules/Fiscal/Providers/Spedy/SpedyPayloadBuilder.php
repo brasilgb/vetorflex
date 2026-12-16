@@ -9,6 +9,7 @@ use App\Modules\Fiscal\Models\FiscalSetting;
 use App\Modules\Fiscal\Providers\FiscalValidationException;
 use App\Modules\Fiscal\Services\GoodsOperationRules;
 use App\Modules\Parties\Enums\IcmsTaxpayerIndicator;
+use App\Modules\Products\Support\BenefitCode;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Support\Str;
@@ -290,7 +291,7 @@ class SpedyPayloadBuilder
     private function productItems(FiscalDocument $document, FiscalSetting $setting, array &$problems, bool $interstate): array
     {
         $defaults = $setting->product_defaults ?? [];
-        $simples = in_array($setting->tax_regime, ['simplesNacional', 'simplesNacionalExcessoSublimite', 'simplesNacionalMEI'], true);
+        $simples = $setting->usesCsosn();
         $items = [];
 
         if ($document->items === []) {
@@ -378,6 +379,8 @@ class SpedyPayloadBuilder
                 'unitTax' => trim((string) (($item['tax_unit'] ?? null) ?: ($defaults['tax_unit'] ?? ''))) ?: $unit,
                 'quantityTax' => $this->number($quantity, 4),
                 'unitTaxAmount' => $this->number($unitAmount),
+                // [cBenef], sempre texto. A coerência com UF, CST e vigência é conferida antes (FiscalBenefitValidator).
+                'taxBenefitCode' => BenefitCode::normalize($item['c_benef'] ?? null),
                 'taxes' => $taxes,
             ], fn (mixed $value): bool => $value !== null);
         }

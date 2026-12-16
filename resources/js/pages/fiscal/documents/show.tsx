@@ -32,6 +32,7 @@ import type {
     FiscalCorrection,
     FiscalDocumentDetail,
     FiscalDocumentEvent,
+    FiscalItemIssue,
 } from '@/types';
 
 const correctionTone: Record<string, string> = {
@@ -41,6 +42,66 @@ const correctionTone: Record<string, string> = {
     rejected: 'border-red-500 text-red-700 dark:text-red-400',
     not_found: 'border-muted-foreground text-muted-foreground',
 };
+
+type Preview = {
+    blockers: string[];
+    problems: string[];
+    warnings: string[];
+    item_issues: FiscalItemIssue[];
+    ready: boolean;
+};
+
+/** Em que ponto o documento está. Validação interna nunca é apresentada como aceite da SEFAZ. */
+function stageOf(
+    document: FiscalDocumentDetail,
+    preview: Preview | null,
+): { title: string; detail: string; isPositive: boolean } | null {
+    const authority = document.type === 'nfse' ? 'autoridade fiscal' : 'SEFAZ';
+    const isReady = preview?.ready === true;
+
+    switch (document.status) {
+        case 'draft':
+            return isReady
+                ? {
+                      title: 'Validação interna concluída',
+                      detail: `Nenhuma pendência conhecida. O documento ainda não foi enviado: a decisão é da ${authority}.`,
+                      isPositive: true,
+                  }
+                : {
+                      title: 'Rascunho salvo',
+                      detail: 'Há pendências para resolver. Nada foi enviado.',
+                      isPositive: false,
+                  };
+        case 'rejected':
+            return {
+                title: 'Documento rejeitado',
+                detail: isReady
+                    ? 'Validação interna concluída com os dados atuais. O documento pode ser reenviado.'
+                    : 'Resolva as pendências antes de reenviar.',
+                isPositive: false,
+            };
+        case 'queued':
+        case 'processing':
+            return {
+                title:
+                    document.status === 'queued'
+                        ? 'Documento na fila de envio'
+                        : 'Documento enviado',
+                detail: `Ainda sem autorização: aguardando a resposta da ${authority}.`,
+                isPositive: false,
+            };
+        case 'authorized':
+            return {
+                title: `Documento autorizado pela ${authority}`,
+                detail: document.authorization_protocol
+                    ? `Protocolo ${document.authorization_protocol}.`
+                    : 'Protocolo ainda não informado pelo provedor.',
+                isPositive: true,
+            };
+        default:
+            return null;
+    }
+}
 
 export default function FiscalDocumentShow({
     document,
@@ -52,12 +113,7 @@ export default function FiscalDocumentShow({
     document: FiscalDocumentDetail;
     events: FiscalDocumentEvent[];
     corrections: FiscalCorrection[];
-    preview: {
-        blockers: string[];
-        problems: string[];
-        warnings: string[];
-        ready: boolean;
-    } | null;
+    preview: Preview | null;
     abilities: {
         edit: boolean;
         delete: boolean;
@@ -75,6 +131,8 @@ export default function FiscalDocumentShow({
     const [copied, copy] = useClipboard();
     const title = `${document.type_label} ${document.number ? `nº ${document.number}` : `interno ${document.local_number}`}`;
     const receiver = document.receiver ?? {};
+    const stage = stageOf(document, preview);
+    const itemIssues = preview?.item_issues ?? [];
     const post = (url: string) =>
         router.post(url, {}, { preserveScroll: true });
 
@@ -199,11 +257,23 @@ export default function FiscalDocumentShow({
                     </div>
                 </div>
 
+                {stage && (
+                    <section
+                        aria-label="Etapa do documento"
+                        className={`rounded-lg border p-3 text-sm ${stage.isPositive ? 'text-emerald-700 dark:text-emerald-400' : ''}`}
+                    >
+                        <p className="font-medium">{stage.title}</p>
+                        <p>{stage.detail}</p>
+                    </section>
+                )}
+
                 {document.error_message && (
                     <p className="rounded-lg border border-destructive/40 p-3 text-sm">
                         {document.status === 'communication_failure'
                             ? 'Falha de comunicação: '
-                            : 'Motivo informado: '}
+                            : document.status === 'rejected'
+                              ? 'Motivo da última rejeição: '
+                              : 'Motivo informado: '}
                         {document.error_message}
                     </p>
                 )}
@@ -220,9 +290,29 @@ export default function FiscalDocumentShow({
                             </h3>
                             <ul className="list-disc space-y-1 pl-4">
                                 {[...preview.blockers, ...preview.problems].map(
-                                    (problem) => (
-                                        <li key={problem}>{problem}</li>
-                                    ),
+                                    (problem) => {
+                                        const issue = itemIssues.find(
+                                            (item) => item.message === problem,
+                                        );
+
+                                        return (
+                                            <li key={problem}>
+                                                {problem}
+                                                {issue && abilities.edit && (
+                                                    <>
+                                                        {' '}
+                                                        <Link
+                                                            className="underline underline-offset-4"
+                                                            href={`${edit.url(document.id)}#item-${issue.item}-${issue.field}`}
+                                                        >
+                                                            Corrigir item{' '}
+                                                            {issue.item + 1}
+                                                        </Link>
+                                                    </>
+                                                )}
+                                            </li>
+                                        );
+                                    },
                                 )}
                             </ul>
                         </section>
@@ -239,11 +329,6 @@ export default function FiscalDocumentShow({
                             ))}
                         </ul>
                     </section>
-                )}
-                {preview?.ready && (
-                    <p className="rounded-lg border p-3 text-sm text-emerald-700 dark:text-emerald-400">
-                        Validação concluída: o documento pode ser emitido.
-                    </p>
                 )}
 
                 <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -454,12 +539,26 @@ export default function FiscalDocumentShow({
                                                       `CFOP ${item.cfop ?? 'padrão'}`,
                                                       `Origem ${item.origin ?? 'padrão'}`,
                                                       `ICMS ${item.icms_situation ?? 'padrão'}`,
+                                                      `cBenef ${item.c_benef ?? '—'}`,
                                                       ...(item.ibs_cbs_cst
                                                           ? [
                                                                 `IBS/CBS ${item.ibs_cbs_cst}/${item.ibs_cbs_classification ?? '—'}`,
                                                             ]
                                                           : []),
                                                   ].join(' · ')}
+                                            {itemIssues
+                                                .filter(
+                                                    (issue) =>
+                                                        issue.item === position,
+                                                )
+                                                .map((issue) => (
+                                                    <span
+                                                        key={issue.message}
+                                                        className="block text-destructive"
+                                                    >
+                                                        {issue.message}
+                                                    </span>
+                                                ))}
                                         </td>
                                         <td className="p-3 text-right">
                                             {item.quantity} {item.unit ?? ''}

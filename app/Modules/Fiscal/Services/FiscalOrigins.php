@@ -88,6 +88,7 @@ class FiscalOrigins
             'origin' => $product->merchandise_origin,
             'cfop' => $product->getAttribute('cfop'),
             'icms_situation' => $product->getAttribute('icms_situation'),
+            'c_benef' => $product->c_benef,
             'pis_situation' => $product->getAttribute('pis_situation'),
             'cofins_situation' => $product->getAttribute('cofins_situation'),
             'service_code' => $product->getAttribute('service_code'),
