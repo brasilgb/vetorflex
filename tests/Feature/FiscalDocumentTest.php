@@ -229,7 +229,7 @@ test('a goods invoice is blocked with the exact missing fiscal data, never appro
     actingAsFiscalMember($company);
     $document = fiscalDraft([
         'type' => 'nfe',
-        'receiver' => ['name' => 'Comprador', 'document' => '11.222.333/0001-81', 'address' => ['postal_code' => '01001000', 'street' => 'Rua A', 'number' => '1', 'district' => 'Centro', 'city' => 'São Paulo', 'state' => 'SP']],
+        'receiver' => ['name' => 'Comprador', 'document' => '11.222.333/0001-81', 'icms_taxpayer_indicator' => 9, 'final_consumer' => true, 'address' => ['postal_code' => '01001000', 'street' => 'Rua A', 'number' => '1', 'district' => 'Centro', 'city' => 'São Paulo', 'state' => 'SP']],
         'items' => [['description' => 'Caneca', 'quantity' => '2', 'unit_price' => '15.00']],
     ]);
 
@@ -285,6 +285,7 @@ test('a sale gets one fiscal document, without changing the sale, stock or finan
     $variant = sellableVariant($company, '40.00', '10');
     $variant->product->update(['ncm' => '61091000', 'merchandise_origin' => '0']);
     $customer = saleCustomer($company, ['document' => '11.222.333/0001-81']);
+    $customer->update(['state_registration' => '110.042.490.114', 'icms_taxpayer_indicator' => 1, 'final_consumer' => false]);
     $customer->addresses()->create(['company_id' => $company->id, 'type' => 'billing', 'postal_code' => '01001000', 'street' => 'Rua B', 'number' => '2', 'district' => 'Centro', 'city' => 'São Paulo', 'state' => 'SP']);
     $this->post('/sales/orders', saleOrderData($customer, [['product_variant_id' => $variant->id, 'quantity' => '2']], ['payment_condition' => 'cash', 'payment_method' => 'pix']))->assertSessionHasNoErrors();
     $order = SaleOrder::query()->sole();
@@ -298,7 +299,7 @@ test('a sale gets one fiscal document, without changing the sale, stock or finan
     $this->post('/fiscal/documents', ['type' => 'nfe', 'origin' => 'sale', 'origin_id' => $order->id, 'idempotency_key' => (string) Str::uuid()])->assertSessionHasErrors('origin_id');
 
     expect($document->refresh())->status->toBe(FiscalStatus::Authorized)->origin_type->toBe('sale_order')->total->toBe('80.00');
-    expect($spedy->payloads[0]['receiver']['federalTaxNumber'])->toBe('11222333000181');
+    expect($spedy->payloads[0]['receiver'])->toMatchArray(['federalTaxNumber' => '11222333000181', 'stateTaxNumber' => '110042490114', 'stateTaxNumberIndicator' => 'taxPayer']);
     expect([SaleOrder::query()->sole()->toArray(), InventoryMovement::query()->count(), FinanceTitle::query()->count(), FinanceSettlement::query()->count()])->toBe($before);
     $this->get("/sales/orders/{$order->id}")->assertInertia(fn ($page) => $page->where('fiscalDocuments.documents.0.id', $document->id));
 });

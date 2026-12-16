@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useCepLookup } from '@/hooks/use-cep-lookup';
 import { maskCep, maskDocument, maskPhone, onlyDigits } from '@/lib/br-format';
+import { ICMS_TAXPAYER_INDICATORS } from '@/lib/icms';
 
 export type CustomerAddress = {
     id?: number | null;
@@ -52,6 +53,8 @@ export type CustomerFormData = {
     mobile: string;
     whatsapp: string;
     state_registration: string;
+    icms_taxpayer_indicator: string;
+    final_consumer: string;
     municipal_registration: string;
     notes: string;
     internal_code: string;
@@ -93,6 +96,8 @@ export const emptyCustomer = (): CustomerFormData => ({
     mobile: '',
     whatsapp: '',
     state_registration: '',
+    icms_taxpayer_indicator: '',
+    final_consumer: '',
     municipal_registration: '',
     notes: '',
     internal_code: '',
@@ -504,19 +509,68 @@ export default function CustomerForm({
                         {text('internal_code', 'Código do cliente', {
                             hint: 'Opcional. Único na empresa; também serve na busca.',
                         })}
-                        {form.data.type === 'company' && (
-                            <>
-                                {text(
-                                    'state_registration',
-                                    'Inscrição estadual',
-                                    { hint: 'Use ISENTO quando for o caso.' },
-                                )}
-                                {text(
-                                    'municipal_registration',
-                                    'Inscrição municipal',
-                                )}
-                            </>
-                        )}
+                    </div>
+                </Section>
+
+                <Section
+                    title="Dados fiscais"
+                    description="Sugeridos ao preparar uma NF-e, onde podem ser revistos. Ter inscrição estadual não define sozinho que o cliente é contribuinte."
+                >
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <FormField
+                            id="customer-icms_taxpayer_indicator"
+                            label="Indicador de contribuinte do ICMS"
+                            error={errors.icms_taxpayer_indicator}
+                        >
+                            <NativeSelect
+                                id="customer-icms_taxpayer_indicator"
+                                disabled={readOnly}
+                                value={form.data.icms_taxpayer_indicator}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'icms_taxpayer_indicator',
+                                        event.target.value,
+                                    )
+                                }
+                            >
+                                <option value="">Não informado</option>
+                                {ICMS_TAXPAYER_INDICATORS.map((item) => (
+                                    <option key={item.value} value={item.value}>
+                                        {item.value} — {item.label}
+                                    </option>
+                                ))}
+                            </NativeSelect>
+                        </FormField>
+                        {text('state_registration', 'Inscrição estadual', {
+                            hint: 'Com os zeros à esquerda. Obrigatória para contribuinte.',
+                        })}
+                        <FormField
+                            id="customer-final_consumer"
+                            label="Consumidor final"
+                            hint="Compra para uso próprio, e não para revenda ou industrialização."
+                            error={errors.final_consumer}
+                        >
+                            <NativeSelect
+                                id="customer-final_consumer"
+                                disabled={readOnly}
+                                value={form.data.final_consumer}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'final_consumer',
+                                        event.target.value,
+                                    )
+                                }
+                            >
+                                <option value="">Não informado</option>
+                                <option value="1">Sim</option>
+                                <option value="0">Não</option>
+                            </NativeSelect>
+                        </FormField>
+                        {form.data.type === 'company' &&
+                            text(
+                                'municipal_registration',
+                                'Inscrição municipal',
+                            )}
                     </div>
                 </Section>
 

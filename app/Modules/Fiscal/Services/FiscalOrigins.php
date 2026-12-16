@@ -54,6 +54,8 @@ class FiscalOrigins
             'name' => $party->name,
             'document' => preg_replace('/\D+/', '', (string) $party->document) ?: null,
             'state_registration' => $party->state_registration,
+            'icms_taxpayer_indicator' => $party->icms_taxpayer_indicator?->value,
+            'final_consumer' => $party->final_consumer,
             'municipal_registration' => $party->municipal_registration,
             'email' => $party->email,
             'phone' => $party->phone ?? $party->mobile,

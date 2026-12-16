@@ -36,7 +36,7 @@ function authorizedNfe(): FiscalDocument
 {
     test()->post('/fiscal/documents', nfseDraftData([
         'type' => 'nfe',
-        'receiver' => ['name' => 'Comprador', 'document' => '11.222.333/0001-81', 'address' => ['postal_code' => '01001000', 'street' => 'Rua A', 'number' => '1', 'district' => 'Centro', 'city' => 'São Paulo', 'state' => 'SP']],
+        'receiver' => ['name' => 'Comprador', 'document' => '11.222.333/0001-81', 'icms_taxpayer_indicator' => 9, 'final_consumer' => true, 'address' => ['postal_code' => '01001000', 'street' => 'Rua A', 'number' => '1', 'district' => 'Centro', 'city' => 'São Paulo', 'state' => 'SP']],
         'items' => [['description' => 'Caneca', 'quantity' => '2', 'unit_price' => '15.00', 'ncm' => '69120000']],
     ]))->assertSessionHasNoErrors();
     $document = FiscalDocument::query()->latest('id')->firstOrFail();

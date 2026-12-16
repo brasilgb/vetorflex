@@ -181,6 +181,8 @@ class CustomerController extends Controller
                 'mobile' => $customer->mobile,
                 'whatsapp' => $customer->whatsapp,
                 'state_registration' => $customer->state_registration,
+                'icms_taxpayer_indicator' => $customer->icms_taxpayer_indicator?->value,
+                'final_consumer' => $customer->final_consumer,
                 'municipal_registration' => $customer->municipal_registration,
                 'notes' => $customer->notes,
                 'is_active' => (bool) $customer->is_active,
@@ -329,7 +331,7 @@ class CustomerController extends Controller
         $company = $request->attributes->get('company');
         $validated = $request->validated();
         $isNew = ! $customer->exists || ! $customer->customerProfile()->exists();
-        $partyFields = ['type', 'name', 'trade_name', 'document', 'email', 'phone', 'mobile', 'whatsapp', 'state_registration', 'municipal_registration', 'birth_date', 'notes'];
+        $partyFields = ['type', 'name', 'trade_name', 'document', 'email', 'phone', 'mobile', 'whatsapp', 'state_registration', 'icms_taxpayer_indicator', 'final_consumer', 'municipal_registration', 'birth_date', 'notes'];
         $profileFields = ['internal_code', 'credit_limit', 'payment_terms', 'classification', 'commercial_notes'];
 
         // Dados que o usuário não pode ver também não podem ser alterados por ele (no cadastro, pode informá-los).

@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { useTenant } from '@/hooks/use-tenant';
 import { formatMoney } from '@/lib/decimal';
+import { icmsIndicatorLabel, yesNoValue } from '@/lib/icms';
 import {
     cancel,
     correct,
@@ -51,7 +52,12 @@ export default function FiscalDocumentShow({
     document: FiscalDocumentDetail;
     events: FiscalDocumentEvent[];
     corrections: FiscalCorrection[];
-    preview: { blockers: string[]; problems: string[]; ready: boolean } | null;
+    preview: {
+        blockers: string[];
+        problems: string[];
+        warnings: string[];
+        ready: boolean;
+    } | null;
     abilities: {
         edit: boolean;
         delete: boolean;
@@ -221,6 +227,19 @@ export default function FiscalDocumentShow({
                             </ul>
                         </section>
                     )}
+                {preview && preview.warnings.length > 0 && (
+                    <section
+                        aria-label="Confira antes de emitir"
+                        className="space-y-2 rounded-lg border p-4 text-sm"
+                    >
+                        <h3 className="font-medium">Confira antes de emitir</h3>
+                        <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
+                            {preview.warnings.map((warning) => (
+                                <li key={warning}>{warning}</li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
                 {preview?.ready && (
                     <p className="rounded-lg border p-3 text-sm text-emerald-700 dark:text-emerald-400">
                         Validação concluída: o documento pode ser emitido.
@@ -240,6 +259,29 @@ export default function FiscalDocumentShow({
                                 ? `${receiver.name}${receiver.document ? ` — ${receiver.document}` : ''}`
                                 : 'Não identificado',
                         ],
+                        ...(document.type === 'nfe'
+                            ? [
+                                  [
+                                      'Contribuinte do ICMS',
+                                      icmsIndicatorLabel(
+                                          receiver.icms_taxpayer_indicator,
+                                      ) ?? 'Não informado',
+                                  ],
+                                  [
+                                      'Inscrição estadual',
+                                      receiver.state_registration ?? '—',
+                                  ],
+                                  [
+                                      'Consumidor final',
+                                      {
+                                          '': 'Não informado',
+                                          '1': 'Sim',
+                                          '0': 'Não',
+                                      }[yesNoValue(receiver.final_consumer)] ??
+                                          'Não informado',
+                                  ],
+                              ]
+                            : []),
                         [
                             'Número / série',
                             document.number

@@ -106,6 +106,8 @@ return [
         'trade_name' => 'o nome fantasia',
         'cnpj' => 'o CNPJ',
         'state_registration' => 'a inscrição estadual',
+        'icms_taxpayer_indicator' => 'o indicador de contribuinte do ICMS',
+        'final_consumer' => 'o consumidor final',
         'municipal_registration' => 'a inscrição municipal',
         'city_code' => 'o código IBGE do município',
         'address' => 'o endereço',

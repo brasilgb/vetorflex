@@ -39,6 +39,8 @@ export type FiscalReceiver = {
     name?: string | null;
     document?: string | null;
     state_registration?: string | null;
+    icms_taxpayer_indicator?: number | string | null;
+    final_consumer?: boolean | string | null;
     municipal_registration?: string | null;
     email?: string | null;
     phone?: string | null;
@@ -69,6 +71,7 @@ export type FiscalItem = {
 };
 
 export type FiscalTaxData = {
+    operation_nature?: string | null;
     service_code?: string | null;
     iss_rate?: string | null;
     taxation_type?: string | null;

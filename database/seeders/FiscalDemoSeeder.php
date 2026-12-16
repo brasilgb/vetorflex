@@ -106,7 +106,7 @@ class FiscalDemoSeeder extends Seeder
         ], SaleAbilities::full());
         $document = app(FiscalDocumentService::class)->createDraft($this->company, $this->user, [
             'type' => 'nfe', 'origin' => FiscalOrigin::Sale->value, 'origin_id' => $order->id,
-            'receiver' => ['name' => 'Comprador Demonstração Ltda', 'document' => '11222333000181', 'address' => ['postal_code' => '01001000', 'street' => 'Praça da Sé', 'number' => '100', 'district' => 'Sé', 'city' => 'São Paulo', 'state' => 'SP']],
+            'receiver' => ['name' => 'Comprador Demonstração Ltda', 'document' => '11222333000181', 'icms_taxpayer_indicator' => 9, 'final_consumer' => true, 'address' => ['postal_code' => '01001000', 'street' => 'Praça da Sé', 'number' => '100', 'district' => 'Sé', 'city' => 'São Paulo', 'state' => 'SP']],
             'idempotency_key' => 'demo-fiscal-sale-document-1',
         ]);
         $this->issue($document);

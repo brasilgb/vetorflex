@@ -28,7 +28,7 @@ function readinessDocument(string $type = 'nfe', array $item = []): FiscalDocume
 {
     test()->post('/fiscal/documents', nfseDraftData($type === 'nfe' ? [
         'type' => 'nfe',
-        'receiver' => ['name' => 'Comprador', 'document' => '11.222.333/0001-81', 'address' => ['postal_code' => '01001000', 'street' => 'Rua A', 'number' => '1', 'district' => 'Centro', 'city' => 'São Paulo', 'state' => 'SP']],
+        'receiver' => ['name' => 'Comprador', 'document' => '11.222.333/0001-81', 'icms_taxpayer_indicator' => 9, 'final_consumer' => true, 'address' => ['postal_code' => '01001000', 'street' => 'Rua A', 'number' => '1', 'district' => 'Centro', 'city' => 'São Paulo', 'state' => 'SP']],
         'items' => [['description' => 'Caneca', 'quantity' => '2', 'unit_price' => '15.00', 'ncm' => '69120000', ...$item]],
     ] : []))->assertSessionHasNoErrors();
     $document = FiscalDocument::query()->latest('id')->firstOrFail();
@@ -157,7 +157,7 @@ test('regime normal companies need the accountant decision on IBS/CBS before iss
     // Envio definido, sem códigos: a NFS-e é bloqueada, e o item de NF-e sem CST/classificação aparece na pré-visualização.
     $setting->update(['ibs_cbs' => ['mode' => 'send']]);
     expect($settings->blockers($setting->refresh(), DocumentType::Nfse))->toContain('Informe CST, classificação tributária, indicador da operação do IBS/CBS da NFS-e (fornecidos pelo contador).');
-    $this->post('/fiscal/documents', nfseDraftData(['type' => 'nfe', 'receiver' => ['name' => 'Comprador', 'document' => '11222333000181', 'address' => ['postal_code' => '01001000', 'street' => 'Rua A', 'number' => '1', 'district' => 'Centro', 'city' => 'São Paulo', 'state' => 'SP']], 'items' => [['description' => 'Caneca', 'quantity' => '1', 'unit_price' => '10.00', 'ncm' => '69120000']]]));
+    $this->post('/fiscal/documents', nfseDraftData(['type' => 'nfe', 'receiver' => ['name' => 'Comprador', 'document' => '11222333000181', 'icms_taxpayer_indicator' => 9, 'final_consumer' => true, 'address' => ['postal_code' => '01001000', 'street' => 'Rua A', 'number' => '1', 'district' => 'Centro', 'city' => 'São Paulo', 'state' => 'SP']], 'items' => [['description' => 'Caneca', 'quantity' => '1', 'unit_price' => '10.00', 'ncm' => '69120000']]]));
     $draft = FiscalDocument::query()->latest('id')->firstOrFail();
     $this->get("/fiscal/documents/{$draft->id}")->assertInertia(fn ($page) => $page->where('preview.ready', false)
         ->where('preview.problems', fn ($problems) => collect($problems)->contains(fn ($problem) => str_contains($problem, 'IBS/CBS de "Caneca"'))));
@@ -251,7 +251,7 @@ test('root admin authorizes production before the tenant sets up the issuer, wit
     // Tipo não autorizado: recusado.
     $this->post('/fiscal/documents', nfseDraftData([
         'type' => 'nfe',
-        'receiver' => ['name' => 'Comprador', 'document' => '11.222.333/0001-81', 'address' => ['postal_code' => '01001000', 'street' => 'Rua A', 'number' => '1', 'district' => 'Centro', 'city' => 'São Paulo', 'state' => 'SP']],
+        'receiver' => ['name' => 'Comprador', 'document' => '11.222.333/0001-81', 'icms_taxpayer_indicator' => 9, 'final_consumer' => true, 'address' => ['postal_code' => '01001000', 'street' => 'Rua A', 'number' => '1', 'district' => 'Centro', 'city' => 'São Paulo', 'state' => 'SP']],
         'items' => [['description' => 'Caneca', 'quantity' => '2', 'unit_price' => '15.00', 'ncm' => '69120000']],
     ]));
     $nfe = FiscalDocument::query()->where('company_id', $company->id)->where('type', 'nfe')->sole();

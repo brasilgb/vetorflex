@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
  */
 class PartyService
 {
-    private const ATTRIBUTES = ['type', 'name', 'trade_name', 'document', 'email', 'phone', 'mobile', 'whatsapp', 'state_registration', 'municipal_registration', 'birth_date', 'notes'];
+    private const ATTRIBUTES = ['type', 'name', 'trade_name', 'document', 'email', 'phone', 'mobile', 'whatsapp', 'state_registration', 'icms_taxpayer_indicator', 'final_consumer', 'municipal_registration', 'birth_date', 'notes'];
 
     /**
      * Somente os dados presentes são alterados. Endereços e contatos, quando enviados, passam a ser a lista completa:

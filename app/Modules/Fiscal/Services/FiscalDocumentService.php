@@ -7,6 +7,7 @@ use App\Modules\Core\Commerce\CommercialMath;
 use App\Modules\Core\Services\AuditService;
 use App\Modules\Core\Services\SequenceService;
 use App\Modules\Fiscal\Data\ProviderDocument;
+use App\Modules\Fiscal\Data\ReceiverTaxProfile;
 use App\Modules\Fiscal\Enums\DocumentType;
 use App\Modules\Fiscal\Enums\FiscalOrigin;
 use App\Modules\Fiscal\Enums\FiscalStatus;
@@ -34,7 +35,7 @@ use Illuminate\Validation\ValidationException;
  *
  * - Salvar nunca transmite: a emissão é sempre uma ação explícita (`issue`).
  * - O `integration_id` é gerado na criação e enviado em toda transmissão: reenvios por falha ou rejeição atualizam o
- *   mesmo documento no provedor. Antes de reenviar após falha de comunicação, o provedor é consultado.
+ *   mesmo documento no provedor. Antes de qualquer reenvio, o provedor é consultado.
  * - A situação só avança: retornos antigos ou fora de ordem são ignorados (exceto rejeitado → processando, reenvio).
  * - Nenhum efeito em vendas, estoque, caixa ou financeiro. O documento não é uma nova venda.
  */
@@ -49,6 +50,7 @@ class FiscalDocumentService
         private FiscalProviderRegistry $providers,
         private SequenceService $sequences,
         private AuditService $audit,
+        private GoodsOperationRules $goodsRules,
     ) {}
 
     /**
@@ -116,6 +118,12 @@ class FiscalDocumentService
     /** @param array<string, mixed> $data */
     public function updateDraft(FiscalDocument $document, User $user, array $data): FiscalDocument
     {
+        // Rejeitado: se o provedor já o tiver autorizado, o conteúdo transmitido não pode ser trocado. Provedor fora do
+        // ar não impede a correção; o reenvio consulta de novo.
+        if ($document->status === FiscalStatus::Rejected) {
+            $this->refresh($document);
+        }
+
         return DB::transaction(function () use ($document, $user, $data): FiscalDocument {
             $document = FiscalDocument::query()->lockForUpdate()->findOrFail($document->id);
 
@@ -146,7 +154,7 @@ class FiscalDocumentService
     /**
      * Pré-visualização: pendências de configuração e dados que o provedor recusaria, sem transmitir nada.
      *
-     * @return array{blockers: list<string>, problems: list<string>, ready: bool}
+     * @return array{blockers: list<string>, problems: list<string>, warnings: list<string>, ready: bool}
      */
     public function preview(FiscalDocument $document): array
     {
@@ -155,14 +163,14 @@ class FiscalDocumentService
         $problems = [];
 
         try {
-            $this->providerFor($document)->payload($document, $setting);
+            $this->payload($document, $setting);
         } catch (FiscalValidationException $exception) {
             $problems = array_values($exception->errors()['fiscal'] ?? []);
         } catch (ValidationException $exception) {
             $problems = array_values(collect($exception->errors())->flatten()->all());
         }
 
-        return ['blockers' => $blockers, 'problems' => $problems, 'ready' => $blockers === [] && $problems === []];
+        return ['blockers' => $blockers, 'problems' => $problems, 'warnings' => $this->goodsRules->check($document, $setting)['warnings'], 'ready' => $blockers === [] && $problems === []];
     }
 
     /** Solicita a emissão: valida, coloca na fila e transmite em segundo plano. */
@@ -175,16 +183,18 @@ class FiscalDocumentService
             throw ValidationException::withMessages(['fiscal' => $blockers]);
         }
 
-        // Falha de comunicação: o envio anterior pode ter chegado. Consulta antes de reenviar.
-        if ($document->status === FiscalStatus::CommunicationFailure) {
+        // Já enviado antes (falha de comunicação ou rejeição): a situação real no provedor é consultada antes do
+        // reenvio. Autorizado ou em processamento lá, nada é retransmitido; sem resposta, o reenvio não acontece.
+        if ($document->submitted_at !== null && in_array($document->status, [FiscalStatus::CommunicationFailure, FiscalStatus::Rejected], true)) {
+            $before = $document->status;
             $document = $this->refresh($document, $user);
 
-            if ($document->status !== FiscalStatus::CommunicationFailure) {
+            if ($document->status !== $before) {
                 return $document;
             }
         }
 
-        $this->providerFor($document)->payload($document, $setting);
+        $this->payload($document, $setting);
 
         return DB::transaction(function () use ($document, $user, $setting): FiscalDocument {
             $document = FiscalDocument::query()->lockForUpdate()->findOrFail($document->id);
@@ -215,7 +225,7 @@ class FiscalDocumentService
         $provider = $this->providerFor($document);
 
         /** @var array{0: FiscalDocument, 1: array<string, mixed>|null} $claimed */
-        $claimed = DB::transaction(function () use ($document, $setting, $provider): array {
+        $claimed = DB::transaction(function () use ($document, $setting): array {
             $document = FiscalDocument::query()->lockForUpdate()->findOrFail($document->id);
 
             // Somente quem tira o documento de "Aguardando" transmite: execuções repetidas da fila não reenviam.
@@ -224,7 +234,7 @@ class FiscalDocumentService
             }
 
             try {
-                $payload = $provider->payload($document, $setting);
+                $payload = $this->payload($document, $setting);
             } catch (FiscalValidationException $exception) {
                 $message = implode(' ', array_values($exception->errors()['fiscal'] ?? []));
                 $document->update(['status' => FiscalStatus::Rejected, 'error_message' => Str::limit($message, 990)]);
@@ -233,7 +243,8 @@ class FiscalDocumentService
                 return [$document, null];
             }
 
-            $document->update(['status' => FiscalStatus::Processing, 'submitted_at' => now(), 'request_summary' => $this->summary($payload)]);
+            $document->update(['status' => FiscalStatus::Processing, 'submitted_at' => now(), 'request_summary' => $this->summary($payload, $document)]);
+            $this->event($document, 'transmitted', $this->attempt($document), FiscalStatus::Queued, FiscalStatus::Processing, null);
 
             return [$document, $payload];
         });
@@ -601,6 +612,8 @@ class FiscalDocumentService
             'name' => filled($receiver['name'] ?? null) ? trim((string) $receiver['name']) : null,
             'document' => preg_replace('/\D+/', '', (string) ($receiver['document'] ?? '')) ?: null,
             'state_registration' => $receiver['state_registration'] ?? null,
+            'icms_taxpayer_indicator' => filled($receiver['icms_taxpayer_indicator'] ?? null) ? (int) $receiver['icms_taxpayer_indicator'] : null,
+            'final_consumer' => filled($receiver['final_consumer'] ?? null) ? (bool) $receiver['final_consumer'] : null,
             'municipal_registration' => $receiver['municipal_registration'] ?? null,
             'email' => $receiver['email'] ?? null,
             'phone' => $receiver['phone'] ?? null,
@@ -614,15 +627,77 @@ class FiscalDocumentService
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
-    private function summary(array $payload): array
+    private function summary(array $payload, FiscalDocument $document): array
     {
         return [
+            'classification' => $this->classification($document),
             'integrationId' => $payload['integrationId'] ?? null,
             'fields' => array_keys($payload),
             'items' => is_array($payload['items'] ?? null) ? count($payload['items']) : null,
             'total' => $payload['total'] ?? ($payload['payments'][0]['amount'] ?? null),
             'has_receiver' => isset($payload['receiver']),
         ];
+    }
+
+    /**
+     * Regras da operação (independentes do provedor) e, sem pendências, a solicitação do provedor. As pendências das
+     * duas etapas são listadas juntas.
+     *
+     * @return array<string, mixed>
+     */
+    private function payload(FiscalDocument $document, FiscalSetting $setting): array
+    {
+        $problems = $this->goodsRules->check($document, $setting)['problems'];
+
+        try {
+            $payload = $this->providerFor($document)->payload($document, $setting);
+        } catch (FiscalValidationException $exception) {
+            throw $problems === [] ? $exception : FiscalValidationException::problems(array_values(array_unique([...$problems, ...($exception->errors()['fiscal'] ?? [])])));
+        }
+
+        if ($problems !== []) {
+            throw FiscalValidationException::problems($problems);
+        }
+
+        return $payload;
+    }
+
+    /**
+     * Classificação fiscal enviada, para rastrear rejeições sem expor o número da inscrição.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function classification(FiscalDocument $document): ?array
+    {
+        if ($document->type !== DocumentType::Nfe) {
+            return null;
+        }
+
+        $profile = ReceiverTaxProfile::fromReceiver($document->receiver ?? []);
+
+        return [
+            'icms_taxpayer_indicator' => $profile->indicator?->value,
+            'final_consumer' => $profile->finalConsumer,
+            'has_state_registration' => $profile->stateRegistration !== null,
+            'receiver_state' => $document->receiver['address']['state'] ?? null,
+            'operation_nature' => GoodsOperationRules::nature($document),
+            'cfops' => array_values(array_unique(array_filter(array_column($document->items, 'cfop')))),
+        ];
+    }
+
+    /** Descrição da tentativa no histórico: `request_summary` guarda só a última. */
+    private function attempt(FiscalDocument $document): string
+    {
+        $attempt = FiscalDocumentEvent::query()->where('fiscal_document_id', $document->id)->where('event', 'transmitted')->count() + 1;
+        $classification = $this->classification($document);
+
+        return "Transmissão {$attempt}".($classification === null ? '.' : sprintf(
+            ': indicador de contribuinte %s, inscrição estadual %s, consumidor final %s, CFOP %s.',
+            $classification['icms_taxpayer_indicator'],
+            $classification['has_state_registration'] ? 'informada' : 'não informada',
+            $classification['final_consumer'] ? 'sim' : 'não',
+            implode(', ', $classification['cfops']) ?: 'padrão da empresa',
+        ));
     }
 
     private function setting(FiscalDocument $document): FiscalSetting

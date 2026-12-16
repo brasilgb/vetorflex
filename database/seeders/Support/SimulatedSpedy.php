@@ -279,6 +279,20 @@ class SimulatedSpedy
             return Http::response(['message' => 'Dados inválidos (simulado).', 'errors' => ['receiver.federalTaxNumber' => ['CPF/CNPJ inválido.']]], 400);
         }
 
+        // Como na API real: sem o indicador, ele é deduzido da inscrição estadual; e, como na SEFAZ, não contribuinte
+        // sem consumidor final é rejeitado (696).
+        $code = null;
+
+        if ($model === 'productInvoice' && $outcome === 'authorized') {
+            $receiver = (array) ($data['receiver'] ?? []);
+            $indicator = $receiver['stateTaxNumberIndicator'] ?? (strlen((string) ($receiver['federalTaxNumber'] ?? '')) === 14 && ctype_digit((string) ($receiver['stateTaxNumber'] ?? '')) ? 'taxPayer' : 'nonTaxPayer');
+
+            if ($indicator === 'nonTaxPayer' && ($data['isFinalCustomer'] ?? false) !== true) {
+                $outcome = 'rejected';
+                $code = '696';
+            }
+        }
+
         $existing = collect($this->invoices)->first(fn (array $invoice): bool => $invoice['integrationId'] === ($data['integrationId'] ?? null));
         $id = $existing['id'] ?? (string) Str::uuid();
         $invoice = [
@@ -291,6 +305,7 @@ class SimulatedSpedy
             'number' => 0,
             'amount' => $data['total']['invoiceAmount'] ?? ($data['payments'][0]['amount'] ?? null),
             'company' => ['federalTaxNumber' => $this->issuerCnpj],
+            'rejectionCode' => $code,
         ];
 
         return Http::response($this->invoices[$id] = $this->finish($invoice));
@@ -310,7 +325,9 @@ class SimulatedSpedy
         }
 
         if ($invoice['status'] === 'rejected') {
-            $invoice['processingDetail'] = ['status' => 'failed', 'code' => '539', 'message' => 'Duplicidade de NF-e com diferença na chave de acesso (simulado).'];
+            $invoice['processingDetail'] = ($invoice['rejectionCode'] ?? null) === '696'
+                ? ['status' => 'success', 'code' => '696', 'message' => 'Rejeição: Operação com não contribuinte deve indicar operação com consumidor final (simulado).']
+                : ['status' => 'failed', 'code' => '539', 'message' => 'Duplicidade de NF-e com diferença na chave de acesso (simulado).'];
         }
 
         return $invoice;

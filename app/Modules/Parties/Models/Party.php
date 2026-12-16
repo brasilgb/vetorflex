@@ -3,6 +3,7 @@
 namespace App\Modules\Parties\Models;
 
 use App\Modules\Customers\Models\CustomerProfile;
+use App\Modules\Parties\Enums\IcmsTaxpayerIndicator;
 use App\Modules\Purchases\Models\SupplierProfile;
 use App\Modules\Tenancy\Models\Company;
 use Carbon\CarbonImmutable;
@@ -25,6 +26,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $trade_name
  * @property string|null $document
  * @property string|null $state_registration
+ * @property IcmsTaxpayerIndicator|null $icms_taxpayer_indicator
+ * @property bool|null $final_consumer
  * @property string|null $municipal_registration
  * @property string|null $email
  * @property string|null $phone
@@ -43,13 +46,13 @@ class Party extends Model
     /** @use HasFactory<PartyFactory> */
     use HasFactory;
 
-    protected $fillable = ['company_id', 'type', 'name', 'trade_name', 'document', 'state_registration', 'municipal_registration', 'email', 'phone', 'mobile', 'whatsapp', 'birth_date', 'notes', 'is_active'];
+    protected $fillable = ['company_id', 'type', 'name', 'trade_name', 'document', 'state_registration', 'icms_taxpayer_indicator', 'final_consumer', 'municipal_registration', 'email', 'phone', 'mobile', 'whatsapp', 'birth_date', 'notes', 'is_active'];
 
     protected $attributes = ['is_active' => true];
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean', 'birth_date' => 'date:Y-m-d'];
+        return ['is_active' => 'boolean', 'birth_date' => 'date:Y-m-d', 'icms_taxpayer_indicator' => IcmsTaxpayerIndicator::class, 'final_consumer' => 'boolean'];
     }
 
     /** @return BelongsTo<Company, $this> */

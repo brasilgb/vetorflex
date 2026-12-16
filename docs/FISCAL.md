@@ -189,6 +189,19 @@ Tela "Inutilizar numeração" (`/fiscal/disablements`). O histórico fica visív
 - A página "Dados fiscais dos itens" edita, no catálogo compartilhado, os campos NCM, CEST, origem, CFOP, CST/CSOSN, PIS, COFINS, unidade tributável, item da LC 116 e código municipal.
 - Só o formato é validado. O filtro "incompletos" ajuda a revisão.
 
+## Classificação do destinatário na NF-e
+
+- **Campos**: indicador de contribuinte do ICMS (1, 2 ou 9), inscrição estadual e consumidor final. O cadastro da pessoa (`parties`) sugere; a NF-e guarda a própria cópia em `fiscal_documents.receiver`.
+- **Sem presunção**: ter inscrição não torna o cliente contribuinte. CNPJ sem classificação bloqueia a emissão. Única exceção: CPF sem inscrição e sem indicador segue como não contribuinte e consumidor final.
+- **Regras** (`GoodsOperationRules`, independentes do provedor), antes da transmissão:
+    - contribuinte exige inscrição válida para a UF (tamanho em todas; dígito verificador em CE, ES, PB, PR, RJ, RS, SC, SE e SP);
+    - isento não aceita número de inscrição, e é recusado em AM, BA, CE, GO, MG, MS, MT, PE, RN e SE (em SP, só alerta);
+    - não contribuinte exige consumidor final (rejeição 696);
+    - CFOP 6107/6108 só com não contribuinte; nota só com CFOPs que não são de venda exige a natureza da operação (`tax_data.operation_nature`).
+    - CFOP, impostos e finalidade nunca são trocados para contornar uma rejeição.
+- **Spedy**: `receiver.stateTaxNumberIndicator` (`taxPayer`, `exempt`, `nonTaxPayer`), `receiver.stateTaxNumber` (só dígitos, texto) e `isFinalCustomer`. Sem o indicador, a Spedy o deduz da inscrição; por isso ele é sempre enviado.
+- **Reenvio de rejeitada**: o provedor é consultado antes. Já autorizada ou em processamento lá, nada é reenviado; sem resposta, o reenvio não acontece. Cada transmissão fica no histórico (`transmitted`).
+
 ## Permissões
 
 | Permissão                | Uso                                                  |

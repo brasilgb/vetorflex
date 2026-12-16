@@ -2,10 +2,13 @@
 
 namespace App\Modules\Fiscal\Providers\Spedy;
 
+use App\Modules\Fiscal\Data\ReceiverTaxProfile;
 use App\Modules\Fiscal\Enums\DocumentType;
 use App\Modules\Fiscal\Models\FiscalDocument;
 use App\Modules\Fiscal\Models\FiscalSetting;
 use App\Modules\Fiscal\Providers\FiscalValidationException;
+use App\Modules\Fiscal\Services\GoodsOperationRules;
+use App\Modules\Parties\Enums\IcmsTaxpayerIndicator;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Support\Str;
@@ -216,6 +219,17 @@ class SpedyPayloadBuilder
             }
         }
 
+        $profile = ReceiverTaxProfile::fromReceiver($receiver);
+
+        // Sem o indicador, a Spedy o deduz da inscrição (ausente = não contribuinte): nunca é omitido.
+        if ($profile->indicator === null) {
+            $problems[] = 'Informe o indicador de contribuinte do ICMS do destinatário.';
+        }
+
+        if ($profile->finalConsumer === null) {
+            $problems[] = 'Informe se a operação é com consumidor final.';
+        }
+
         $issuerState = Str::upper(trim((string) ($setting->address['state'] ?? '')));
         $receiverState = Str::upper(trim((string) ($receiver['address']['state'] ?? '')));
         $interstate = $issuerState !== '' && $receiverState !== '' && $issuerState !== $receiverState;
@@ -224,14 +238,14 @@ class SpedyPayloadBuilder
 
         return [
             'integrationId' => $document->integration_id,
-            'operationNature' => 'Venda de mercadoria',
+            'operationNature' => GoodsOperationRules::nature($document),
             'operationType' => 'outgoing',
             'purposeType' => 'normal',
             'destination' => $interstate ? 'interstate' : 'internal',
             'presenceType' => 'presence',
-            'isFinalCustomer' => strlen($documentNumber) !== 14,
+            'isFinalCustomer' => $profile->finalConsumer === true,
             'sendEmailToCustomer' => false,
-            'receiver' => $this->receiver($receiver, withAddress: true),
+            'receiver' => [...$this->receiver($receiver, withAddress: true), ...$this->receiverTaxFields($profile)],
             'payments' => $this->payments($document),
             'items' => $items,
         ];
@@ -420,6 +434,25 @@ class SpedyPayloadBuilder
         }
 
         return $data;
+    }
+
+    /**
+     * `stateTaxNumberIndicator` [indIEDest] e `stateTaxNumber` [IE], só dígitos e como texto (zeros à esquerda). O
+     * contribuinte isento vai sem inscrição.
+     *
+     * @return array<string, string>
+     */
+    private function receiverTaxFields(ReceiverTaxProfile $profile): array
+    {
+        return array_filter([
+            'stateTaxNumber' => $profile->indicator === IcmsTaxpayerIndicator::Exempt ? null : $profile->stateRegistration,
+            'stateTaxNumberIndicator' => match ($profile->indicator) {
+                IcmsTaxpayerIndicator::Taxpayer => 'taxPayer',
+                IcmsTaxpayerIndicator::Exempt => 'exempt',
+                IcmsTaxpayerIndicator::NonTaxpayer => 'nonTaxPayer',
+                null => null,
+            },
+        ], fn (?string $value): bool => $value !== null);
     }
 
     /**

@@ -9,6 +9,7 @@ import type {
 import PageHeader from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { yesNoValue } from '@/lib/icms';
 
 type Customer = {
     id: number;
@@ -23,6 +24,8 @@ type Customer = {
     mobile: string | null;
     whatsapp: string | null;
     state_registration: string | null;
+    icms_taxpayer_indicator: number | null;
+    final_consumer: boolean | null;
     municipal_registration: string | null;
     notes: string | null;
     is_active: boolean;
@@ -132,6 +135,10 @@ export default function CustomerShow({
                         mobile: customer.mobile ?? '',
                         whatsapp: customer.whatsapp ?? '',
                         state_registration: customer.state_registration ?? '',
+                        icms_taxpayer_indicator: String(
+                            customer.icms_taxpayer_indicator ?? '',
+                        ),
+                        final_consumer: yesNoValue(customer.final_consumer),
                         municipal_registration:
                             customer.municipal_registration ?? '',
                         notes: customer.notes ?? '',

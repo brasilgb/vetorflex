@@ -9,6 +9,7 @@ import NativeTextarea from '@/components/native-textarea';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatMoney, parseDecimal } from '@/lib/decimal';
+import { yesNoValue } from '@/lib/icms';
 import { uuid } from '@/lib/uuid';
 import { index, store, update } from '@/routes/fiscal/documents';
 import type {
@@ -32,7 +33,19 @@ type Prefill = {
     notice: string | null;
 };
 
-type Party = { id: number; name: string; document: string | null };
+type Party = {
+    id: number;
+    name: string;
+    document: string | null;
+    state_registration: string | null;
+    icms_taxpayer_indicator: number | null;
+    final_consumer: boolean | null;
+};
+
+type ReceiverTextField = Exclude<
+    keyof FiscalReceiver,
+    'address' | 'icms_taxpayer_indicator' | 'final_consumer'
+>;
 
 type FormData = {
     type: string;
@@ -77,6 +90,7 @@ export default function FiscalDocumentForm({
     types,
     paymentMethods,
     parties,
+    taxpayerIndicators,
     environment,
 }: {
     document: FiscalDocumentDetail | null;
@@ -84,6 +98,7 @@ export default function FiscalDocumentForm({
     types: Option[];
     paymentMethods: Option[];
     parties: Party[];
+    taxpayerIndicators: Option[];
     hasProducts: boolean;
     environment: string;
 }) {
@@ -103,6 +118,7 @@ export default function FiscalDocumentForm({
     });
     const errors = form.errors as Record<string, string | undefined>;
     const isService = form.data.type === 'nfse';
+    const isNfe = form.data.type === 'nfe';
     const receiver = form.data.receiver;
     const address = receiver.address ?? {};
 
@@ -119,6 +135,23 @@ export default function FiscalDocumentForm({
         );
     const setReceiver = (field: keyof FiscalReceiver, value: string) =>
         form.setData('receiver', { ...receiver, [field]: value });
+    // A classificação do cadastro é sugerida na tela para revisão; o documento guarda a própria cópia.
+    const selectParty = (id: string) => {
+        const party = parties.find((item) => String(item.id) === id);
+
+        form.setData((data) => ({
+            ...data,
+            receiver_party_id: id,
+            receiver: party
+                ? {
+                      ...data.receiver,
+                      state_registration: party.state_registration,
+                      icms_taxpayer_indicator: party.icms_taxpayer_indicator,
+                      final_consumer: party.final_consumer,
+                  }
+                : data.receiver,
+        }));
+    };
     const setAddress = (field: string, value: string) =>
         form.setData('receiver', {
             ...receiver,
@@ -272,10 +305,7 @@ export default function FiscalDocumentForm({
                             id="receiver_party_id"
                             value={form.data.receiver_party_id}
                             onChange={(event) =>
-                                form.setData(
-                                    'receiver_party_id',
-                                    event.target.value,
-                                )
+                                selectParty(event.target.value)
                             }
                         >
                             <option value="">
@@ -298,17 +328,21 @@ export default function FiscalDocumentForm({
                             [
                                 ['name', 'Nome ou razão social'],
                                 ['document', 'CPF ou CNPJ'],
-                                ['state_registration', 'Inscrição estadual'],
+                                ...(isNfe
+                                    ? []
+                                    : [
+                                          [
+                                              'state_registration',
+                                              'Inscrição estadual',
+                                          ],
+                                      ]),
                                 [
                                     'municipal_registration',
                                     'Inscrição municipal',
                                 ],
                                 ['email', 'E-mail'],
                                 ['phone', 'Telefone'],
-                            ] as [
-                                Exclude<keyof FiscalReceiver, 'address'>,
-                                string,
-                            ][]
+                            ] as [ReceiverTextField, string][]
                         ).map(([field, label]) => (
                             <FormField
                                 key={field}
@@ -359,6 +393,114 @@ export default function FiscalDocumentForm({
                         ))}
                     </div>
                 </section>
+
+                {isNfe && (
+                    <section
+                        aria-label="Classificação fiscal da operação"
+                        className="space-y-3"
+                    >
+                        <h3 className="font-medium">
+                            Classificação fiscal da operação
+                        </h3>
+                        <p className="text-sm text-muted-foreground">
+                            Preenchida com o cadastro do destinatário. Revise
+                            antes de emitir: vale o que estiver neste documento.
+                        </p>
+                        <div className="grid gap-4 md:grid-cols-2">
+                            <FormField
+                                id="receiver-icms_taxpayer_indicator"
+                                label="Indicador de contribuinte do ICMS"
+                                hint="CPF sem inscrição, em branco, segue como não contribuinte e consumidor final."
+                                error={
+                                    errors['receiver.icms_taxpayer_indicator']
+                                }
+                            >
+                                <NativeSelect
+                                    id="receiver-icms_taxpayer_indicator"
+                                    value={String(
+                                        receiver.icms_taxpayer_indicator ?? '',
+                                    )}
+                                    onChange={(event) =>
+                                        setReceiver(
+                                            'icms_taxpayer_indicator',
+                                            event.target.value,
+                                        )
+                                    }
+                                >
+                                    <option value="">Não informado</option>
+                                    {taxpayerIndicators.map((item) => (
+                                        <option
+                                            key={item.value}
+                                            value={item.value}
+                                        >
+                                            {item.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </FormField>
+                            <FormField
+                                id="receiver-state_registration"
+                                label="Inscrição estadual"
+                                hint="Com os zeros à esquerda. Obrigatória para contribuinte."
+                                error={errors['receiver.state_registration']}
+                            >
+                                <Input
+                                    id="receiver-state_registration"
+                                    value={receiver.state_registration ?? ''}
+                                    onChange={(event) =>
+                                        setReceiver(
+                                            'state_registration',
+                                            event.target.value,
+                                        )
+                                    }
+                                />
+                            </FormField>
+                            <FormField
+                                id="receiver-final_consumer"
+                                label="Consumidor final"
+                                hint="Sim: uso próprio. Não: revenda ou industrialização."
+                                error={errors['receiver.final_consumer']}
+                            >
+                                <NativeSelect
+                                    id="receiver-final_consumer"
+                                    value={yesNoValue(receiver.final_consumer)}
+                                    onChange={(event) =>
+                                        setReceiver(
+                                            'final_consumer',
+                                            event.target.value,
+                                        )
+                                    }
+                                >
+                                    <option value="">Não informado</option>
+                                    <option value="1">Sim</option>
+                                    <option value="0">Não</option>
+                                </NativeSelect>
+                            </FormField>
+                            <FormField
+                                id="tax-operation_nature"
+                                label="Natureza da operação"
+                                hint="Em branco: Venda de mercadoria. Informe quando o CFOP não for de venda."
+                                error={errors['tax_data.operation_nature']}
+                            >
+                                <Input
+                                    id="tax-operation_nature"
+                                    maxLength={60}
+                                    value={
+                                        form.data.tax_data.operation_nature ??
+                                        ''
+                                    }
+                                    onChange={(event) =>
+                                        form.setData('tax_data', {
+                                            ...form.data.tax_data,
+                                            operation_nature:
+                                                event.target.value,
+                                        })
+                                    }
+                                />
+                            </FormField>
+                        </div>
+                    </section>
+                )}
 
                 <section aria-label="Itens" className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">

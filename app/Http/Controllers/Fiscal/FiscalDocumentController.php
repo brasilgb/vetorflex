@@ -20,6 +20,7 @@ use App\Modules\Fiscal\Services\FiscalModule;
 use App\Modules\Fiscal\Services\FiscalOrigins;
 use App\Modules\Fiscal\Services\FiscalQueries;
 use App\Modules\Fiscal\Support\FiscalPresenter;
+use App\Modules\Parties\Enums\IcmsTaxpayerIndicator;
 use App\Modules\Parties\Models\Party;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -267,8 +268,9 @@ class FiscalDocumentController extends FiscalController
         return [
             'types' => $this->presenter->types(),
             'paymentMethods' => PaymentMethod::options(),
-            'parties' => Party::query()->where('company_id', $company->id)->where('is_active', true)->orderBy('name')->limit(500)->get(['id', 'name', 'document'])
-                ->map(fn (Party $party): array => ['id' => $party->id, 'name' => $party->name, 'document' => $party->document])->values()->all(),
+            'taxpayerIndicators' => IcmsTaxpayerIndicator::options(),
+            'parties' => Party::query()->where('company_id', $company->id)->where('is_active', true)->orderBy('name')->limit(500)->get(['id', 'name', 'document', 'state_registration', 'icms_taxpayer_indicator', 'final_consumer'])
+                ->map(fn (Party $party): array => ['id' => $party->id, 'name' => $party->name, 'document' => $party->document, 'state_registration' => $party->state_registration, 'icms_taxpayer_indicator' => $party->icms_taxpayer_indicator?->value, 'final_consumer' => $party->final_consumer])->values()->all(),
             'hasProducts' => $module->isEnabled($company, 'products'),
             'environment' => $module->settings($company)->environment,
         ];
@@ -283,6 +285,8 @@ class FiscalDocumentController extends FiscalController
             'receiver.name' => ['nullable', 'string', 'max:160'],
             'receiver.document' => ['nullable', 'string', 'max:20'],
             'receiver.state_registration' => ['nullable', 'string', 'max:20'],
+            'receiver.icms_taxpayer_indicator' => ['nullable', Rule::enum(IcmsTaxpayerIndicator::class)],
+            'receiver.final_consumer' => ['nullable', 'boolean'],
             'receiver.municipal_registration' => ['nullable', 'string', 'max:20'],
             'receiver.email' => ['nullable', 'email', 'max:160'],
             'receiver.phone' => ['nullable', 'string', 'max:30'],
@@ -320,6 +324,7 @@ class FiscalDocumentController extends FiscalController
             'notes' => ['nullable', 'string', 'max:2000'],
             'payment_method' => ['nullable', Rule::enum(PaymentMethod::class)],
             'tax_data' => ['nullable', 'array'],
+            'tax_data.operation_nature' => ['nullable', 'string', 'max:60'],
             'tax_data.service_code' => ['nullable', 'regex:/^\d{1,2}\.?\d{2}$/'],
             'tax_data.iss_rate' => ['nullable', 'decimal:0,4', 'between:0,5'],
             'tax_data.taxation_type' => ['nullable', 'string', 'max:40'],
@@ -331,6 +336,9 @@ class FiscalDocumentController extends FiscalController
     private function messages(): array
     {
         return [
+            'receiver.icms_taxpayer_indicator.enum' => 'Escolha um indicador de contribuinte do ICMS válido.',
+            'receiver.final_consumer.boolean' => 'Informe se a operação é com consumidor final.',
+            'tax_data.operation_nature.max' => 'A natureza da operação aceita até 60 caracteres.',
             'items.required' => 'Adicione ao menos um item.',
             'items.*.description.required' => 'Descreva o item.',
             'items.*.ncm.digits' => 'O NCM tem 8 dígitos.',
