@@ -75,6 +75,8 @@ const ITEM_FISCAL_FIELDS: [keyof FiscalItem, string, string][] = [
     ['cfop', 'CFOP', 'Saída: 5xxx (interestadual ajustado na emissão)'],
     ['origin', 'Origem', '0 a 8'],
     ['icms_situation', 'CST/CSOSN do ICMS', 'Ex.: 102 (Simples) ou 41'],
+    ['icms_base', 'Base do ICMS (R$)', 'CST 00: valor da base confirmado'],
+    ['icms_rate', 'Alíquota do ICMS (%)', 'CST 00: ex.: 12.00'],
     [
         'c_benef',
         BENEFIT_LABEL,
