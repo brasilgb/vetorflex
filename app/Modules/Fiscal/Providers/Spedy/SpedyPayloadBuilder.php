@@ -249,6 +249,7 @@ class SpedyPayloadBuilder
             'receiver' => [...$this->receiver($receiver, withAddress: true), ...$this->receiverTaxFields($profile)],
             'payments' => $this->payments($document),
             'items' => $items,
+            ...$this->icmsTotals($items, $document),
         ];
     }
 
@@ -270,6 +271,7 @@ class SpedyPayloadBuilder
             'isFinalCustomer' => true,
             'payments' => $this->payments($document),
             'items' => $items,
+            ...$this->icmsTotals($items, $document),
         ];
         $receiver = $document->receiver ?? [];
 
@@ -332,8 +334,14 @@ class SpedyPayloadBuilder
                 }
             }
 
-            if (! $simples && $icms !== '' && ! in_array((int) $icms, self::ICMS_CST_WITHOUT_TAX, true)) {
-                $problems[] = "CST de ICMS {$icms} exige base e alíquota, ainda não suportadas na emissão (use 40, 41, 50 ou 60).";
+            $icms00 = ! $simples && in_array($icms, ['00', '000'], true);
+
+            if ($icms00 && $icms === '000' && $origin !== '0') {
+                $problems[] = "CST 000 exige origem 0 na linha {$line}. Informe CST 00 para outras origens.";
+            }
+
+            if (! $simples && ! $icms00 && $icms !== '' && ! in_array((int) $icms, self::ICMS_CST_WITHOUT_TAX, true)) {
+                $problems[] = "CST de ICMS {$icms} exige base e alíquota, ainda não suportadas na emissão.";
             }
 
             if (! $simples && (in_array((int) $pis, self::PIS_COFINS_CST_WITH_RATE, true) || in_array((int) $cofins, self::PIS_COFINS_CST_WITH_RATE, true))) {
@@ -349,6 +357,27 @@ class SpedyPayloadBuilder
             }
 
             $taxes = ['icms' => ['origin' => (int) $origin, $simples ? 'csosn' : 'cst' => (int) $icms], 'pis' => ['cst' => (int) $pis], 'cofins' => ['cst' => (int) $cofins]];
+
+            if ($icms00) {
+                $base = (string) ($item['icms_base'] ?? '');
+                $rate = (string) ($item['icms_rate'] ?? '');
+
+                if (! preg_match('/^\d{1,11}(?:\.\d{1,2})?$/D', $base)
+                    || ! preg_match('/^\d{1,3}(?:\.\d{1,4})?$/D', $rate)
+                    || BigDecimal::of($rate)->isGreaterThan(100)) {
+                    $problems[] = "Informe base e alíquota válidas de ICMS00 na linha {$line}.";
+                } else {
+                    $baseTax = BigDecimal::of($base)->toScale(2);
+                    $taxRate = BigDecimal::of($rate);
+                    $amount = $baseTax->multipliedBy($taxRate)->dividedBy(100, 2, RoundingMode::HalfUp);
+                    $taxes['icms'] += [
+                        'baseTaxModality' => 3,
+                        'baseTax' => $this->number($baseTax),
+                        'rate' => $this->number($taxRate, 4),
+                        'amount' => $this->number($amount),
+                    ];
+                }
+            }
 
             // IBS/CBS: somente CST e classificação tributária informados pelo contador (do item ou do padrão). Base,
             // alíquotas e valores não são calculados por aproximação; o que mais for exigido entra após a homologação.
@@ -411,6 +440,35 @@ class SpedyPayloadBuilder
         }
 
         return ['cst' => (int) $cst, 'classification' => (int) $classification, 'operationIndicatorCode' => $indicator, 'isPersonalUse' => false];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $items
+     * @return array<string, mixed>
+     */
+    private function icmsTotals(array $items, FiscalDocument $document): array
+    {
+        $base = BigDecimal::zero();
+        $amount = BigDecimal::zero();
+        $hasIcms = false;
+
+        foreach ($items as $item) {
+            $icms = $item['taxes']['icms'];
+
+            if (isset($icms['baseTax'], $icms['amount'])) {
+                $hasIcms = true;
+                $base = $base->plus((string) $icms['baseTax']);
+                $amount = $amount->plus((string) $icms['amount']);
+            }
+        }
+
+        return $hasIcms ? ['total' => [
+            'invoiceAmount' => $this->number(BigDecimal::of($document->total)),
+            'productAmount' => $this->number(BigDecimal::of($document->items_total)),
+            'discountAmount' => $this->number(BigDecimal::of($document->discount_total)),
+            'icmsBaseTax' => $this->number($base),
+            'icmsAmount' => $this->number($amount),
+        ]] : [];
     }
 
     /** @return list<array{method: string, amount: float}> */

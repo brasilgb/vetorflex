@@ -42,7 +42,7 @@ use Illuminate\Validation\ValidationException;
  */
 class FiscalDocumentService
 {
-    private const ITEM_FIELDS = ['product_variant_id', 'code', 'description', 'quantity', 'unit', 'unit_price', 'discount', 'gtin', 'is_service', 'ncm', 'cest', 'cfop', 'origin', 'icms_situation', 'c_benef', 'pis_situation', 'cofins_situation', 'service_code', 'tax_unit', 'ibs_cbs_cst', 'ibs_cbs_classification'];
+    private const ITEM_FIELDS = ['product_variant_id', 'code', 'description', 'quantity', 'unit', 'unit_price', 'discount', 'gtin', 'is_service', 'ncm', 'cest', 'cfop', 'origin', 'icms_situation', 'icms_base', 'icms_rate', 'c_benef', 'pis_situation', 'cofins_situation', 'service_code', 'tax_unit', 'ibs_cbs_cst', 'ibs_cbs_classification'];
 
     public function __construct(
         private FiscalModule $module,

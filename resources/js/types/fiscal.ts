@@ -62,6 +62,8 @@ export type FiscalItem = {
     cfop?: string | null;
     origin?: string | number | null;
     icms_situation?: string | null;
+    icms_base?: string | null;
+    icms_rate?: string | null;
     c_benef?: string | null;
     pis_situation?: string | null;
     cofins_situation?: string | null;

@@ -317,6 +317,8 @@ class FiscalDocumentController extends FiscalController
             'items.*.cfop' => ['nullable', 'regex:/^[5-7]\d{3}$/'],
             'items.*.origin' => ['nullable', 'integer', 'between:0,8'],
             'items.*.icms_situation' => ['nullable', 'regex:/^(\d{2}|\d{3})$/'],
+            'items.*.icms_base' => ['nullable', 'numeric', 'min:0', 'max:99999999999.99', 'decimal:0,2'],
+            'items.*.icms_rate' => ['nullable', 'numeric', 'between:0,100', 'decimal:0,4'],
             'items.*.c_benef' => ['nullable', 'string', BenefitCode::RULE],
             'items.*.pis_situation' => ['nullable', 'digits:2'],
             'items.*.cofins_situation' => ['nullable', 'digits:2'],
